@@ -1165,3 +1165,206 @@ export const handleLoadPrevious = (
         }
     }
 };
+
+// ==============================================================================
+// FUNCIONES Y CONSTANTES PARA EL COMPONENTE SELENOIDE (Dona de 73 Toros / Xiuhmolpilli)
+// ==============================================================================
+
+export const SELENOIDE_RUMBO_COLORS = {
+    tlahuiztlanpa: '#F1C40F', // Oriente, Este (Amarillo)
+    huitztlanpa: '#0984E3',   // Sur (Azul)
+    cihuatlanpa: '#D63031',   // Poniente, Oeste (Rojo)
+    mictlanpa: '#7F8C8D',     // Norte (Gris)
+    base: '#64748B',          // Día regular
+    nemontemi: '#9333EA',     // Nemontemi (Morado brillante)
+    inicio_anio: '#D97706'    // Inicio de año de 365 días (Café dorado)
+};
+
+export const SELENOIDE_TRACE_KEYS = [
+    'base',
+    'familia_q_1',
+    'tlahuiztlanpa',
+    'huitztlanpa',
+    'cihuatlanpa',
+    'mictlanpa',
+    'nemontemi',
+    'inicio_anio'
+];
+
+export const buildSelenoideCatContainers = (selenoideData) => {
+    // Puntos calibrados a tamaño uniforme de trecena (3.5px) y forma circular
+    const containers = {
+        base: {
+            x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
+            size: 3.5, color: '#94A3B8', symbol: 'circle', name: 'Día Regular'
+        },
+        familia_q_1: {
+            x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
+            size: 3.5, color: '#00CEC9', symbol: 'diamond', name: 'Inicio Veintena'
+        },
+        tlahuiztlanpa: {
+            x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
+            size: 3.5, color: SELENOIDE_RUMBO_COLORS.tlahuiztlanpa, symbol: 'circle', name: 'Tlahuiztlanpa (Oriente)'
+        },
+        huitztlanpa: {
+            x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
+            size: 3.5, color: SELENOIDE_RUMBO_COLORS.huitztlanpa, symbol: 'circle', name: 'Huitztlanpa (Sur)'
+        },
+        cihuatlanpa: {
+            x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
+            size: 3.5, color: SELENOIDE_RUMBO_COLORS.cihuatlanpa, symbol: 'circle', name: 'Cihuatlanpa (Poniente)'
+        },
+        mictlanpa: {
+            x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
+            size: 3.5, color: SELENOIDE_RUMBO_COLORS.mictlanpa, symbol: 'circle', name: 'Mictlanpa (Norte)'
+        },
+        nemontemi: {
+            x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
+            size: 3.5, color: SELENOIDE_RUMBO_COLORS.nemontemi, symbol: 'circle', name: 'Día Nemontemi'
+        },
+        inicio_anio: {
+            x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
+            size: 3.5, color: SELENOIDE_RUMBO_COLORS.inicio_anio, symbol: 'circle', name: 'Inicio de Año (365 días)'
+        }
+    };
+
+    selenoideData.trajectory.forEach((t) => {
+        const pt = selenoideData.points[t.n];
+        if (!pt) return;
+        const container = containers[pt.classKey] || containers.base;
+        container.x.push(t.x);
+        container.y.push(t.y);
+        container.z.push(t.z);
+        container.n.push(t.n);
+        container.text_num.push(`(${pt.q},${pt.r})`);
+        container.text_img.push(`${pt.numeral}-${pt.symName}`);
+        container.hover.push(
+            `Día ${t.n} · T.${pt.toro}/73 · A.${pt.anio}/52<br>` +
+            `<b>${pt.numeral} ${pt.symName.toUpperCase()}</b> (${pt.q}, ${pt.r})<br>` +
+            `${pt.className}`
+        );
+    });
+
+    return containers;
+};
+
+export const getSelenoideSegments = (maxDay, selenoideData) => {
+    const segments = {
+        tlahuiztlanpa: [],
+        huitztlanpa: [],
+        cihuatlanpa: [],
+        mictlanpa: [],
+        nemontemi: [],
+        inicio_anio: []
+    };
+
+    const activeTrajectory = selenoideData.trajectory.slice(0, maxDay);
+    if (!activeTrajectory || activeTrajectory.length === 0) return segments;
+
+    const getPointCategory = (n) => {
+        const pt = selenoideData.points[n];
+        if (!pt) return 'tlahuiztlanpa';
+        if (pt.classKey === 'nemontemi' || pt.classKey === 'inicio_anio') {
+            return pt.classKey;
+        }
+        const trecenaIdx = Math.floor((pt.diaToro - 1) / 13) % 4;
+        const rumbos = ['tlahuiztlanpa', 'huitztlanpa', 'cihuatlanpa', 'mictlanpa'];
+        return rumbos[trecenaIdx];
+    };
+
+    let currentCat = getPointCategory(activeTrajectory[0].n);
+    segments[currentCat].push(activeTrajectory[0]);
+
+    for (let i = 1; i < activeTrajectory.length; i++) {
+        const t = activeTrajectory[i];
+        const cat = getPointCategory(t.n);
+        if (cat !== currentCat) {
+            // Conectar visualmente el límite con el punto anterior para continuidad
+            if (segments[cat].length > 0) {
+                segments[cat].push({ x: null, y: null, z: null, n: null });
+            }
+            segments[cat].push(activeTrajectory[i - 1]);
+            currentCat = cat;
+        }
+        segments[currentCat].push(t);
+    }
+
+    return segments;
+};
+
+export const buildSelenoideToroRings = (totalToros = 73, R_macro = 14.0, r_toro = 3.5) => {
+    // Genera la estructura de la Dona de 73 Toros en alambre ultra-liviano (solo ~1,200 puntos)
+    const x = [];
+    const y = [];
+    const z = [];
+    const numPointsPerAro = 16;
+
+    // Círculo central dorsal de la gran dona
+    for (let i = 0; i <= 64; i++) {
+        const theta = (2 * Math.PI * i) / 64;
+        x.push(R_macro * Math.cos(theta));
+        y.push(R_macro * Math.sin(theta));
+        z.push(0);
+    }
+    x.push(null); y.push(null); z.push(null);
+
+    // 73 aros meridianos que delimitan cada uno de los 73 toros a lo largo de la dona
+    for (let k = 0; k < totalToros; k++) {
+        const phi = (2 * Math.PI * k) / totalToros;
+        for (let i = 0; i <= numPointsPerAro; i++) {
+            const alpha = (2 * Math.PI * i) / numPointsPerAro;
+            const x_loc = r_toro * Math.cos(alpha);
+            const z_loc = r_toro * Math.sin(alpha);
+            x.push((R_macro + x_loc) * Math.cos(phi));
+            y.push((R_macro + x_loc) * Math.sin(phi));
+            z.push(z_loc);
+        }
+        x.push(null);
+        y.push(null);
+        z.push(null);
+    }
+
+    return {
+        type: 'scatter3d',
+        mode: 'lines',
+        name: 'División de 73 Toros',
+        x, y, z,
+        line: { color: 'rgba(148, 163, 184, 0.45)', width: 1.0 },
+        hoverinfo: 'skip'
+    };
+};
+
+export const buildActiveToroHighlight = (toroNum = 1, R_macro = 14.0, r_toro = 3.5) => {
+    // Aro resaltado del toro activo en la dona (reemplaza la pesada superficie 3D surface)
+    const phi = (2 * Math.PI * (toroNum - 1)) / 73.0;
+    const x = [];
+    const y = [];
+    const z = [];
+    const steps = 32;
+
+    for (let i = 0; i <= steps; i++) {
+        const alpha = (2 * Math.PI * i) / steps;
+        const x_loc = r_toro * Math.cos(alpha);
+        const z_loc = r_toro * Math.sin(alpha);
+        x.push((R_macro + x_loc) * Math.cos(phi));
+        y.push((R_macro + x_loc) * Math.sin(phi));
+        z.push(z_loc);
+    }
+
+    return {
+        type: 'scatter3d',
+        mode: 'lines',
+        name: `Toro Actual ${toroNum}`,
+        x, y, z,
+        line: { color: '#38BDF8', width: 3.0 },
+        hoverinfo: 'skip'
+    };
+};
+
+export const getSelenoideSlidersSteps = (totalToros = 73) => {
+    return Array.from({ length: totalToros }, (_, i) => ({
+        label: `Toro ${i + 1}`,
+        method: 'skip'
+    }));
+};
+

@@ -13,7 +13,8 @@ const MenuLat = () => {
         { path: '/inverso', label: 'INVERSO' },
         { path: '/tablero', label: 'TABLERO' },
         { path: '/calculadora', label: 'CALCULADORA' },
-        { path: '/toro', label: 'TORO' }
+        { path: '/toro', label: 'TORO' },
+        { path: '/selenoide', label: 'SELENOIDE' }
     ]
     return (
         <>

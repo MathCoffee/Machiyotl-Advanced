@@ -41,6 +41,9 @@ const Menu = () => {
                 <li className="nav-item">
                   <Link className={`nav-link ${isActive('/toro') ? 'active' : ''}`} to="/toro">TORO{isActive('/toro') && <span className="visually-hidden">(actual)</span>}</Link>
                 </li>
+                <li className="nav-item">
+                  <Link className={`nav-link ${isActive('/selenoide') ? 'active' : ''}`} to="/selenoide">SELENOIDE{isActive('/selenoide') && <span className="visually-hidden">(actual)</span>}</Link>
+                </li>
               </ul>
             </Nav>
             <Nav className='navbar-right-button justify-content-center justify-content-lg-end align-items-center my-2 my-lg-0'>

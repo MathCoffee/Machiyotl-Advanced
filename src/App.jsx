@@ -10,12 +10,13 @@ import Conversor from './components/pages/Conversor'
 import Inverso from './components/pages/Inverso'
 import Tablero from './components/pages/Tablero'
 import Toro from './components/pages/Toro'
+import Selenoide from './components/pages/Selenoide'
 import Calculadora from './components/pages/Calculadora'
 import { getImagePath } from './components/funtions/funtions'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
 function AppContent() {
   const location = useLocation();
-  const esPaginaToro = location.pathname === '/toro';
+  const esPaginaToro = location.pathname === '/toro' || location.pathname === '/selenoide';
   const { theme } = useTheme();
   const BarraDecorativa = (
     <div style={{ display: 'flex', width: '100%', margin: 0, padding: '5px 0', backgroundColor: theme === 'dark' ? '#121212' : '#ffffff', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.3s ease' }}>
@@ -33,12 +34,18 @@ function AppContent() {
           <Route path="/inverso" element={<Inverso />} />
           <Route path="/tablero" element={<Tablero />} />
           <Route path="/toro" element={null} />
+          <Route path="/selenoide" element={null} />
           <Route path="/calculadora" element={<Calculadora />} />
         </Routes>
       </div>
-      {esPaginaToro && (
+      {location.pathname === '/toro' && (
         <div className="layout-toro-container">
           <Toro />
+        </div>
+      )}
+      {location.pathname === '/selenoide' && (
+        <div className="layout-toro-container">
+          <Selenoide />
         </div>
       )}
       {esPaginaToro && BarraDecorativa}
