@@ -1250,12 +1250,9 @@ export const buildSelenoideCatContainers = (selenoideData) => {
 
 export const getSelenoideSegments = (maxDay, selenoideData) => {
     const segments = {
-        tlahuiztlanpa: [],
-        huitztlanpa: [],
-        cihuatlanpa: [],
-        mictlanpa: [],
-        nemontemi: [],
-        inicio_anio: []
+        toro_impar: [],   // Toro 1, 3, 5... (Gris claro)
+        toro_par: [],     // Toro 2, 4, 6... (Gris oscuro)
+        nemontemi: []     // Nemontemi 5 días (Morado)
     };
 
     const activeTrajectory = selenoideData.trajectory.slice(0, maxDay);
@@ -1263,13 +1260,11 @@ export const getSelenoideSegments = (maxDay, selenoideData) => {
 
     const getPointCategory = (n) => {
         const pt = selenoideData.points[n];
-        if (!pt) return 'tlahuiztlanpa';
-        if (pt.classKey === 'nemontemi' || pt.classKey === 'inicio_anio') {
-            return pt.classKey;
+        if (!pt) return 'toro_impar';
+        if (pt.classKey === 'nemontemi') {
+            return 'nemontemi';
         }
-        const trecenaIdx = Math.floor((pt.diaToro - 1) / 13) % 4;
-        const rumbos = ['tlahuiztlanpa', 'huitztlanpa', 'cihuatlanpa', 'mictlanpa'];
-        return rumbos[trecenaIdx];
+        return (pt.toro % 2 !== 0) ? 'toro_impar' : 'toro_par';
     };
 
     let currentCat = getPointCategory(activeTrajectory[0].n);
@@ -1290,6 +1285,102 @@ export const getSelenoideSegments = (maxDay, selenoideData) => {
     }
 
     return segments;
+};
+
+/**
+ * Precalcula TODOS los segmentos de trayectoria del selenoide de una sola vez
+ * y los almacena en un array indexado por día (1-based).
+ * Esto elimina el loop costoso de 18,980 puntos en cada frame de animación.
+ * Usar con buildSelenoideSegmentCache(selenoideData) al cargar el módulo.
+ */
+export const buildSelenoideSegmentCache = (selenoideData) => {
+    const totalDays = selenoideData.trajectory.length;
+
+    const getPointCategory = (n) => {
+        const pt = selenoideData.points[n];
+        if (!pt) return 'toro_impar';
+        if (pt.classKey === 'nemontemi') return 'nemontemi';
+        return (pt.toro % 2 !== 0) ? 'toro_impar' : 'toro_par';
+    };
+
+    // Estrategia incremental O(n) total:
+    // En lugar de clonar todos los arrays en cada paso (O(n²) memoria),
+    // guardamos solo los índices de corte de categoría.
+    // En tiempo de animación, extraemos los datos con slices de arrays planos.
+
+    // Arrays planos de coordenadas por categoría (índice incremental)
+    const flat = {
+        toro_impar: { x: [], y: [], z: [] },
+        toro_par:   { x: [], y: [], z: [] },
+        nemontemi:  { x: [], y: [], z: [] }
+    };
+    // Para cada día, guardamos cuántos puntos hay en cada categoría (incluyendo nulls)
+    const counts = new Array(totalDays + 1);
+
+    let prevCat = getPointCategory(selenoideData.trajectory[0].n);
+    flat[prevCat].x.push(selenoideData.trajectory[0].x);
+    flat[prevCat].y.push(selenoideData.trajectory[0].y);
+    flat[prevCat].z.push(selenoideData.trajectory[0].z);
+    counts[1] = {
+        toro_impar: flat.toro_impar.x.length,
+        toro_par:   flat.toro_par.x.length,
+        nemontemi:  flat.nemontemi.x.length
+    };
+
+    for (let i = 1; i < totalDays; i++) {
+        const t = selenoideData.trajectory[i];
+        const cat = getPointCategory(t.n);
+
+        if (cat !== prevCat) {
+            if (flat[cat].x.length > 0) {
+                flat[cat].x.push(null); flat[cat].y.push(null); flat[cat].z.push(null);
+            }
+            const prev = selenoideData.trajectory[i - 1];
+            flat[cat].x.push(prev.x); flat[cat].y.push(prev.y); flat[cat].z.push(prev.z);
+            prevCat = cat;
+        }
+        flat[prevCat].x.push(t.x); flat[prevCat].y.push(t.y); flat[prevCat].z.push(t.z);
+
+        counts[i + 1] = {
+            toro_impar: flat.toro_impar.x.length,
+            toro_par:   flat.toro_par.x.length,
+            nemontemi:  flat.nemontemi.x.length
+        };
+    }
+
+    // El caché retorna los arrays planos completos y los conteos por día.
+    // En tiempo de animación se hace slice(0, count) que es O(k) pero evita el loop de clasificación.
+    return { flat, counts };
+};
+
+/**
+ * Obtiene los segmentos del selenoide para el día indicado usando el caché precalculado.
+ * Mucho más rápido que getSelenoideSegments para la animación frame a frame.
+ */
+export const getSelenoideSegmentsFromCache = (day, cache) => {
+    const c = cache.counts[day];
+    if (!c) return {
+        toro_impar: { x: [], y: [], z: [] },
+        toro_par: { x: [], y: [], z: [] },
+        nemontemi: { x: [], y: [], z: [] }
+    };
+    return {
+        toro_impar: {
+            x: cache.flat.toro_impar.x.slice(0, c.toro_impar),
+            y: cache.flat.toro_impar.y.slice(0, c.toro_impar),
+            z: cache.flat.toro_impar.z.slice(0, c.toro_impar)
+        },
+        toro_par: {
+            x: cache.flat.toro_par.x.slice(0, c.toro_par),
+            y: cache.flat.toro_par.y.slice(0, c.toro_par),
+            z: cache.flat.toro_par.z.slice(0, c.toro_par)
+        },
+        nemontemi: {
+            x: cache.flat.nemontemi.x.slice(0, c.nemontemi),
+            y: cache.flat.nemontemi.y.slice(0, c.nemontemi),
+            z: cache.flat.nemontemi.z.slice(0, c.nemontemi)
+        }
+    };
 };
 
 export const buildSelenoideToroRings = (totalToros = 73, R_macro = 14.0, r_toro = 3.5) => {

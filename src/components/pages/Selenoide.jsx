@@ -10,7 +10,7 @@ import {
     SELENOIDE_RUMBO_COLORS,
     SELENOIDE_TRACE_KEYS,
     buildSelenoideCatContainers,
-    getSelenoideSegments,
+    buildSelenoideSegmentCache,
     buildSelenoideToroRings,
     buildActiveToroHighlight
 } from '../funtions/funtions';
@@ -24,6 +24,12 @@ const Plot = typeof createPlotlyComponent === 'function'
 // Precalcular contenedores de puntos y estructura liviana de la dona de toros
 const catContainers = buildSelenoideCatContainers(selenoideData);
 const ringsTrace = buildSelenoideToroRings(73, 14.0, 3.5);
+
+// ============================================================================
+// CACHÉ DE SEGMENTOS: precalcula todos los segmentos de trayectoria de una vez
+// para evitar el loop costoso de ~18,980 puntos en cada frame de animación.
+// ============================================================================
+const segmentCache = buildSelenoideSegmentCache(selenoideData);
 
 const Selenoide = () => {
     const { theme } = useTheme();
@@ -137,7 +143,7 @@ const Selenoide = () => {
         };
     }, []);
 
-    // Actualización de escena por frame (ultra-optimizada)
+    // Actualización de escena por frame (ultra-optimizada con caché de segmentos)
     const applyDayUpdate = (targetDay) => {
         const plotDiv = plotRef.current?.el;
         if (!plotDiv) return;
@@ -152,7 +158,17 @@ const Selenoide = () => {
             ? `(${ptMeta.q},${ptMeta.r})`
             : `${ptMeta.numeral}-${ptMeta.symName}`;
 
-        const segments = getSelenoideSegments(targetDay, selenoideData);
+        // Usar el caché precalculado (evita recorrer ~18,980 puntos en cada frame)
+        const c = segmentCache.counts[targetDay];
+        const segX_impar  = segmentCache.flat.toro_impar.x.slice(0, c.toro_impar);
+        const segY_impar  = segmentCache.flat.toro_impar.y.slice(0, c.toro_impar);
+        const segZ_impar  = segmentCache.flat.toro_impar.z.slice(0, c.toro_impar);
+        const segX_par    = segmentCache.flat.toro_par.x.slice(0, c.toro_par);
+        const segY_par    = segmentCache.flat.toro_par.y.slice(0, c.toro_par);
+        const segZ_par    = segmentCache.flat.toro_par.z.slice(0, c.toro_par);
+        const segX_nemon  = segmentCache.flat.nemontemi.x.slice(0, c.nemontemi);
+        const segY_nemon  = segmentCache.flat.nemontemi.y.slice(0, c.nemontemi);
+        const segZ_nemon  = segmentCache.flat.nemontemi.z.slice(0, c.nemontemi);
 
         // Si cambió de toro, actualizar el aro destacado del toro activo (Traza 1)
         if (ptMeta.toro !== lastToroRef.current) {
@@ -166,47 +182,21 @@ const Selenoide = () => {
             lastToroRef.current = ptMeta.toro;
         }
 
-        // Actualizar segmentos de trayectoria delgados (10..15) y Generador Activo (16)
+        // Actualizar segmentos de trayectoria (10: impar gris claro, 11: par gris oscuro, 12: nemontemi morado) y Generador Activo (13)
         Plotly.restyle(plotDiv, {
-            x: [
-                segments.tlahuiztlanpa.map(s => s.x),
-                segments.huitztlanpa.map(s => s.x),
-                segments.cihuatlanpa.map(s => s.x),
-                segments.mictlanpa.map(s => s.x),
-                segments.nemontemi.map(s => s.x),
-                segments.inicio_anio.map(s => s.x),
-                [currentPt.x]
-            ],
-            y: [
-                segments.tlahuiztlanpa.map(s => s.y),
-                segments.huitztlanpa.map(s => s.y),
-                segments.cihuatlanpa.map(s => s.y),
-                segments.mictlanpa.map(s => s.y),
-                segments.nemontemi.map(s => s.y),
-                segments.inicio_anio.map(s => s.y),
-                [currentPt.y]
-            ],
-            z: [
-                segments.tlahuiztlanpa.map(s => s.z),
-                segments.huitztlanpa.map(s => s.z),
-                segments.cihuatlanpa.map(s => s.z),
-                segments.mictlanpa.map(s => s.z),
-                segments.nemontemi.map(s => s.z),
-                segments.inicio_anio.map(s => s.z),
-                [currentPt.z]
-            ],
-            text: [null, null, null, null, null, null, [textLabel]],
-            'textfont.size': [null, null, null, null, null, null, [representationRef.current === 'numeros' ? 18 : 13]],
+            x: [segX_impar, segX_par, segX_nemon, [currentPt.x]],
+            y: [segY_impar, segY_par, segY_nemon, [currentPt.y]],
+            z: [segZ_impar, segZ_par, segZ_nemon, [currentPt.z]],
+            text: [null, null, null, [textLabel]],
+            'textfont.size': [null, null, null, [representationRef.current === 'numeros' ? 18 : 13]],
             'marker.color': [
-                null, null, null, null, null, null,
+                null, null, null,
                 [ptMeta.classKey === 'nemontemi'
-                    ? SELENOIDE_RUMBO_COLORS.nemontemi
-                    : ptMeta.classKey === 'inicio_anio'
-                        ? SELENOIDE_RUMBO_COLORS.inicio_anio
-                        : '#EF4444'
+                    ? '#9333EA'
+                    : '#EF4444'
                 ]
             ]
-        }, [10, 11, 12, 13, 14, 15, 16]);
+        }, [10, 11, 12, 13]);
 
         if (followModeRef.current === 'trayectoria') {
             updateSidebar(targetDay);
@@ -394,66 +384,61 @@ const Selenoide = () => {
         };
     }), [labelsVisibility, currentRepresentation, isDark]);
 
-    // Segmentos iniciales de trayectoria activa
-    const initialSegments = useMemo(() => getSelenoideSegments(currentDayRef.current, selenoideData), []);
+    // Segmentos iniciales de trayectoria activa (usando caché)
+    const initialSegments = useMemo(() => {
+        const c = segmentCache.counts[currentDayRef.current] || segmentCache.counts[1];
+        return {
+            toro_impar: {
+                x: segmentCache.flat.toro_impar.x.slice(0, c.toro_impar),
+                y: segmentCache.flat.toro_impar.y.slice(0, c.toro_impar),
+                z: segmentCache.flat.toro_impar.z.slice(0, c.toro_impar)
+            },
+            toro_par: {
+                x: segmentCache.flat.toro_par.x.slice(0, c.toro_par),
+                y: segmentCache.flat.toro_par.y.slice(0, c.toro_par),
+                z: segmentCache.flat.toro_par.z.slice(0, c.toro_par)
+            },
+            nemontemi: {
+                x: segmentCache.flat.nemontemi.x.slice(0, c.nemontemi),
+                y: segmentCache.flat.nemontemi.y.slice(0, c.nemontemi),
+                z: segmentCache.flat.nemontemi.z.slice(0, c.nemontemi)
+            }
+        };
+    }, []);
     const initialPt = selenoideData.trajectory[currentDayRef.current - 1] || selenoideData.trajectory[0];
     const initialMeta = selenoideData.points[initialPt.n];
 
     const activeToroHighlightTrace = useMemo(() => buildActiveToroHighlight(1, 14.0, 3.5), []);
 
-    // Líneas de trayectoria delgadas (width 1.5 - 2.2) para que se distingan sin saturar
+    // Líneas de trayectoria alternadas por toro (impar: gris claro, par: gris oscuro, nemontemi: morado)
     const trailTraces = [
         {
-            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Oriente (Tlahuiztlanpa)',
+            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 1,3,5.. (Gris Claro)',
             hoverinfo: 'skip', opacity: 1.0,
-            x: initialSegments.tlahuiztlanpa.map(s => s.x),
-            y: initialSegments.tlahuiztlanpa.map(s => s.y),
-            z: initialSegments.tlahuiztlanpa.map(s => s.z),
-            line: { color: SELENOIDE_RUMBO_COLORS.tlahuiztlanpa, width: 1.6 }
+            x: initialSegments.toro_impar.x,
+            y: initialSegments.toro_impar.y,
+            z: initialSegments.toro_impar.z,
+            line: { color: isDark ? '#CBD5E1' : '#94A3B8', width: 1.8 }
         },
         {
-            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Sur (Huitztlanpa)',
+            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 2,4,6.. (Gris Oscuro)',
             hoverinfo: 'skip', opacity: 1.0,
-            x: initialSegments.huitztlanpa.map(s => s.x),
-            y: initialSegments.huitztlanpa.map(s => s.y),
-            z: initialSegments.huitztlanpa.map(s => s.z),
-            line: { color: SELENOIDE_RUMBO_COLORS.huitztlanpa, width: 1.6 }
+            x: initialSegments.toro_par.x,
+            y: initialSegments.toro_par.y,
+            z: initialSegments.toro_par.z,
+            line: { color: isDark ? '#475569' : '#1E293B', width: 1.8 }
         },
         {
-            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Poniente (Cihuatlanpa)',
+            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Nemontemi (Morado)',
             hoverinfo: 'skip', opacity: 1.0,
-            x: initialSegments.cihuatlanpa.map(s => s.x),
-            y: initialSegments.cihuatlanpa.map(s => s.y),
-            z: initialSegments.cihuatlanpa.map(s => s.z),
-            line: { color: SELENOIDE_RUMBO_COLORS.cihuatlanpa, width: 1.6 }
-        },
-        {
-            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Norte (Mictlanpa)',
-            hoverinfo: 'skip', opacity: 1.0,
-            x: initialSegments.mictlanpa.map(s => s.x),
-            y: initialSegments.mictlanpa.map(s => s.y),
-            z: initialSegments.mictlanpa.map(s => s.z),
-            line: { color: SELENOIDE_RUMBO_COLORS.mictlanpa, width: 1.6 }
-        },
-        {
-            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Nemontemi (5 Días)',
-            hoverinfo: 'skip', opacity: 1.0,
-            x: initialSegments.nemontemi.map(s => s.x),
-            y: initialSegments.nemontemi.map(s => s.y),
-            z: initialSegments.nemontemi.map(s => s.z),
-            line: { color: SELENOIDE_RUMBO_COLORS.nemontemi, width: 2.2 }
-        },
-        {
-            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Inicio de Año (365 días)',
-            hoverinfo: 'skip', opacity: 1.0,
-            x: initialSegments.inicio_anio.map(s => s.x),
-            y: initialSegments.inicio_anio.map(s => s.y),
-            z: initialSegments.inicio_anio.map(s => s.z),
-            line: { color: SELENOIDE_RUMBO_COLORS.inicio_anio, width: 2.2 }
+            x: initialSegments.nemontemi.x,
+            y: initialSegments.nemontemi.y,
+            z: initialSegments.nemontemi.z,
+            line: { color: '#9333EA', width: 2.8 }
         }
     ];
 
-    // Traza 16: Generador Activo más fino
+    // Traza 13: Generador Activo más fino
     const tracerTrace = {
         type: 'scatter3d',
         x: [initialPt.x], y: [initialPt.y], z: [initialPt.z],
@@ -503,7 +488,7 @@ const Selenoide = () => {
                 Plotly.restyle(plotDiv, {
                     text: [[updatedLabel]],
                     'textfont.size': mode === 'numeros' ? 18 : 13
-                }, [16]);
+                }, [13]);
             }
         }
     };
@@ -1325,7 +1310,16 @@ const Selenoide = () => {
                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#94A3B8' }}></span> Día Regular
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '12px', height: '2px', backgroundColor: 'rgba(148, 163, 184, 0.65)' }}></span> Div. Toros
+                        <span style={{ width: '12px', height: '1.5px', backgroundColor: 'rgba(148, 163, 184, 0.65)' }}></span> Div. Toros
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                        <span style={{ width: '12px', height: '2px', backgroundColor: isDark ? '#CBD5E1' : '#94A3B8' }}></span> Toros 1,3,5.. (Gris Claro)
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                        <span style={{ width: '12px', height: '2px', backgroundColor: isDark ? '#475569' : '#1E293B' }}></span> Toros 2,4,6.. (Gris Oscuro)
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                        <span style={{ width: '12px', height: '2.5px', backgroundColor: '#9333EA' }}></span> Recorrido Nemontemi
                     </span>
                 </div>
             </div>

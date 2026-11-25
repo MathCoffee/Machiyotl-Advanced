@@ -71,12 +71,37 @@ for r in range(20):
 R_major = 5
 r_minor = 1.5
 
+# ============================================================
+# ROTACIÓN POLOIDAL: 72° en sentido antihorario
+# Desplaza los inicios de trecena para que 1-lagarto quede en
+# la cima superior (+Z) donde antes estaba 1-serpiente.
+# Delta u = 4 * (2π/20) = 72° = 4 veintenas hacia arriba.
+# ============================================================
+_THETA_GIRO = 4 * (2 * np.pi / 20)   # 72° = 2π * 4/20
+_cosT = np.cos(_THETA_GIRO)
+_sinT = np.sin(_THETA_GIRO)
+
+def _rotate_poloidal(X, Y, Z):
+    """Aplica la rotación poloidal de 72° a coordenadas (X, Y, Z) del toro."""
+    rho = np.sqrt(X**2 + Y**2)
+    # Evitar división por cero en el eje (caso teórico, no ocurre en el toro)
+    rho = np.where(rho == 0, 1e-12, rho) if isinstance(rho, np.ndarray) else (rho if rho != 0 else 1e-12)
+    x_rel = rho - R_major
+    z_rel = Z
+    x_rot = x_rel * _cosT - z_rel * _sinT
+    z_rot = x_rel * _sinT + z_rel * _cosT
+    rho_rot = R_major + x_rot
+    scale = rho_rot / rho
+    return X * scale, Y * scale, z_rot
+
 def mapear(x_mod, y_mod):
     v_ang = 2 * np.pi * (x_mod / 13.0)
     u_ang = 2 * np.pi * (y_mod / 20.0)
     X = (R_major + r_minor * np.cos(u_ang)) * np.cos(v_ang)
     Y = (R_major + r_minor * np.cos(u_ang)) * np.sin(v_ang)
     Z = r_minor * np.sin(u_ang)
+    # Aplicar rotación poloidal
+    X, Y, Z = _rotate_poloidal(X, Y, Z)
     return X, Y, Z
 
 # 3. Trayectoria para la animación (261 puntos para cerrar el lazo)
