@@ -1383,63 +1383,149 @@ export const getSelenoideSegmentsFromCache = (day, cache) => {
     };
 };
 
-export const buildSelenoideToroRings = (totalToros = 73, R_macro = 14.0, r_toro = 3.5) => {
-    // Genera la estructura de la Dona de 73 Toros en alambre ultra-liviano (solo ~1,200 puntos)
+export const buildSelenoideToroRings = (totalToros = 73, R_macro = 24.0, r_toro = 3.0, r_minor = 0.85) => {
+    // Genera una malla 3D translúcida (mesh3d) de los 73 toros en forma de anillos/donas
+    // similar a selenoide.jpg, en una sola traza ligera de WebGL.
     const x = [];
     const y = [];
     const z = [];
-    const numPointsPerAro = 16;
+    const iIdx = [];
+    const jIdx = [];
+    const kIdx = [];
 
-    // Círculo central dorsal de la gran dona
-    for (let i = 0; i <= 64; i++) {
-        const theta = (2 * Math.PI * i) / 64;
-        x.push(R_macro * Math.cos(theta));
-        y.push(R_macro * Math.sin(theta));
-        z.push(0);
-    }
-    x.push(null); y.push(null); z.push(null);
+    const vSteps = 16;
+    const uSteps = 8;
 
-    // 73 aros meridianos que delimitan cada uno de los 73 toros a lo largo de la dona
-    for (let k = 0; k < totalToros; k++) {
-        const phi = (2 * Math.PI * k) / totalToros;
-        for (let i = 0; i <= numPointsPerAro; i++) {
-            const alpha = (2 * Math.PI * i) / numPointsPerAro;
-            const x_loc = r_toro * Math.cos(alpha);
-            const z_loc = r_toro * Math.sin(alpha);
-            x.push((R_macro + x_loc) * Math.cos(phi));
-            y.push((R_macro + x_loc) * Math.sin(phi));
-            z.push(z_loc);
+    for (let t = 0; t < totalToros; t++) {
+        const phi = (2 * Math.PI * t) / totalToros;
+        const cosPhi = Math.cos(phi);
+        const sinPhi = Math.sin(phi);
+        const baseVertex = x.length;
+
+        for (let iv = 0; iv < vSteps; iv++) {
+            const v = (2 * Math.PI * iv) / vSteps;
+            const cosV = Math.cos(v);
+            const sinV = Math.sin(v);
+
+            for (let iu = 0; iu < uSteps; iu++) {
+                const u = (2 * Math.PI * iu) / uSteps;
+                const cosU = Math.cos(u);
+                const sinU = Math.sin(u);
+
+                const rRing = r_toro + r_minor * cosU;
+                const x_loc = rRing * cosV;
+                const z_loc = rRing * sinV;
+                const y_loc = r_minor * sinU;
+
+                x.push((R_macro + x_loc) * cosPhi - y_loc * sinPhi);
+                y.push((R_macro + x_loc) * sinPhi + y_loc * cosPhi);
+                z.push(z_loc);
+
+                const ivNext = (iv + 1) % vSteps;
+                const iuNext = (iu + 1) % uSteps;
+
+                const a = baseVertex + iv * uSteps + iu;
+                const b = baseVertex + ivNext * uSteps + iu;
+                const c = baseVertex + ivNext * uSteps + iuNext;
+                const d = baseVertex + iv * uSteps + iuNext;
+
+                iIdx.push(a, a);
+                jIdx.push(b, c);
+                kIdx.push(c, d);
+            }
         }
-        x.push(null);
-        y.push(null);
-        z.push(null);
     }
 
     return {
-        type: 'scatter3d',
-        mode: 'lines',
-        name: 'División de 73 Toros',
+        type: 'mesh3d',
+        name: 'Silueta de 73 Toros (Anillos)',
         x, y, z,
-        line: { color: 'rgba(148, 163, 184, 0.45)', width: 1.0 },
+        i: iIdx, j: jIdx, k: kIdx,
+        color: '#CBD5E1',
+        opacity: 0.18,
+        flatshading: false,
+        lighting: { ambient: 0.78, diffuse: 0.65, specular: 0.3, roughness: 0.45 },
         hoverinfo: 'skip'
     };
 };
 
-export const buildActiveToroHighlight = (toroNum = 1, R_macro = 14.0, r_toro = 3.5) => {
-    // Aro resaltado del toro activo en la dona (reemplaza la pesada superficie 3D surface)
+export const buildSelenoideOuterTorus = (R_macro = 24.0, R_tube = 3.85) => {
+    // Superficie translúcida ligera del toro envolvente ("el toro de toros")
+    const uSteps = 24;
+    const vSteps = 48;
+    const x = [];
+    const y = [];
+    const z = [];
+
+    for (let iv = 0; iv <= vSteps; iv++) {
+        const v = (2 * Math.PI * iv) / vSteps;
+        const cosV = Math.cos(v);
+        const sinV = Math.sin(v);
+        const xRow = [];
+        const yRow = [];
+        const zRow = [];
+
+        for (let iu = 0; iu <= uSteps; iu++) {
+            const u = (2 * Math.PI * iu) / uSteps;
+            const r = R_macro + R_tube * Math.cos(u);
+            xRow.push(r * cosV);
+            yRow.push(r * sinV);
+            zRow.push(R_tube * Math.sin(u));
+        }
+        x.push(xRow);
+        y.push(yRow);
+        z.push(zRow);
+    }
+
+    return {
+        type: 'surface',
+        name: 'Silueta Toro de Toros',
+        x, y, z,
+        opacity: 0.08,
+        colorscale: [
+            [0, '#94A3B8'],
+            [0.5, '#F8FAFC'],
+            [1, '#94A3B8']
+        ],
+        showscale: false,
+        lighting: { ambient: 0.85, diffuse: 0.5, specular: 0.2 },
+        hoverinfo: 'skip'
+    };
+};
+
+export const buildActiveToroHighlight = (toroNum = 1, R_macro = 24.0, r_toro = 3.0, r_minor = 0.85) => {
+    // Silueta resaltada en forma de dona del toro activo
     const phi = (2 * Math.PI * (toroNum - 1)) / 73.0;
     const x = [];
     const y = [];
     const z = [];
-    const steps = 32;
+    const vSteps = 24;
+    const uSteps = 12;
 
-    for (let i = 0; i <= steps; i++) {
-        const alpha = (2 * Math.PI * i) / steps;
-        const x_loc = r_toro * Math.cos(alpha);
-        const z_loc = r_toro * Math.sin(alpha);
-        x.push((R_macro + x_loc) * Math.cos(phi));
-        y.push((R_macro + x_loc) * Math.sin(phi));
+    const pushToroPoint = (u, v) => {
+        const x_loc = (r_toro + r_minor * Math.cos(u)) * Math.cos(v);
+        const z_loc = (r_toro + r_minor * Math.cos(u)) * Math.sin(v);
+        const y_loc = r_minor * Math.sin(u);
+        x.push((R_macro + x_loc) * Math.cos(phi) - y_loc * Math.sin(phi));
+        y.push((R_macro + x_loc) * Math.sin(phi) + y_loc * Math.cos(phi));
         z.push(z_loc);
+    };
+
+    // Contornos exterior e interior de la dona activa
+    [0, Math.PI].forEach((u) => {
+        for (let i = 0; i <= vSteps; i++) {
+            pushToroPoint(u, (2 * Math.PI * i) / vSteps);
+        }
+        x.push(null); y.push(null); z.push(null);
+    });
+
+    // 6 aros transversales para resaltar la forma circular de la dona activa
+    for (let s = 0; s < 6; s++) {
+        const v = (2 * Math.PI * s) / 6;
+        for (let i = 0; i <= uSteps; i++) {
+            pushToroPoint((2 * Math.PI * i) / uSteps, v);
+        }
+        x.push(null); y.push(null); z.push(null);
     }
 
     return {
@@ -1447,7 +1533,7 @@ export const buildActiveToroHighlight = (toroNum = 1, R_macro = 14.0, r_toro = 3
         mode: 'lines',
         name: `Toro Actual ${toroNum}`,
         x, y, z,
-        line: { color: '#38BDF8', width: 3.0 },
+        line: { color: '#38BDF8', width: 2.0 },
         hoverinfo: 'skip'
     };
 };

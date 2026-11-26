@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Plotly from 'plotly.js-dist-min';
 import _reactPlotly from 'react-plotly.js';
 import createPlotlyComponent from 'react-plotly.js/factory';
@@ -12,6 +12,7 @@ import {
     buildSelenoideCatContainers,
     buildSelenoideSegmentCache,
     buildSelenoideToroRings,
+    buildSelenoideOuterTorus,
     buildActiveToroHighlight
 } from '../funtions/funtions';
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -21,19 +22,15 @@ const Plot = typeof createPlotlyComponent === 'function'
     ? createPlotlyComponent(Plotly)
     : PlotComponent;
 
-// Precalcular contenedores de puntos y estructura liviana de la dona de toros
+// Precalcular contenedores de puntos
 const catContainers = buildSelenoideCatContainers(selenoideData);
-const ringsTrace = buildSelenoideToroRings(73, 14.0, 3.5);
-
-// ============================================================================
-// CACHÉ DE SEGMENTOS: precalcula todos los segmentos de trayectoria de una vez
-// para evitar el loop costoso de ~18,980 puntos en cada frame de animación.
-// ============================================================================
-const segmentCache = buildSelenoideSegmentCache(selenoideData);
 
 const Selenoide = () => {
     const { theme } = useTheme();
     const isDark = theme === 'dark';
+
+    // Caché incremental creado solo mientras Selenoide está montado (se libera al cambiar de sección)
+    const segmentCache = useMemo(() => buildSelenoideSegmentCache(selenoideData), []);
 
     // Estados requeridos
     const [currentRepresentation, setCurrentRepresentation] = useState('imagenes'); // por default
@@ -49,6 +46,7 @@ const Selenoide = () => {
     const plotAreaRef = useRef(null);
     const followModeRef = useRef('trayectoria');
     const representationRef = useRef('imagenes');
+    const speedRef = useRef(150);
     const [labelsVisibility, setLabelsVisibility] = useState('none');
     const currentDayRef = useRef(1);
     const isAnimatingRef = useRef(false);
@@ -91,7 +89,7 @@ const Selenoide = () => {
             color: isDark ? '#64748B' : '#94A3B8',
             activecolor: isDark ? '#38BDF8' : '#2563EB'
         }
-    }), [isDark]);
+    }), []);
 
     const layoutRef = useRef(layout);
 
@@ -102,6 +100,33 @@ const Selenoide = () => {
     useEffect(() => {
         representationRef.current = currentRepresentation;
     }, [currentRepresentation]);
+
+    useEffect(() => {
+        speedRef.current = speed;
+    }, [speed]);
+
+    const isThemeMountedRef = useRef(false);
+
+    useEffect(() => {
+        if (!isThemeMountedRef.current) {
+            isThemeMountedRef.current = true;
+            return;
+        }
+        const plotDiv = plotRef.current?.el;
+        if (plotDiv && plotDiv._fullLayout) {
+            try {
+                Plotly.relayout(plotDiv, {
+                    paper_bgcolor: isDark ? '#0F172A' : '#F8FAFC',
+                    plot_bgcolor: isDark ? '#0F172A' : '#F8FAFC',
+                    'scene.bgcolor': isDark ? '#0B1120' : '#FFFFFF',
+                    'modebar.color': isDark ? '#64748B' : '#94A3B8',
+                    'modebar.activecolor': isDark ? '#38BDF8' : '#2563EB'
+                });
+            } catch (err) {
+                console.warn('Theme relayout skipped:', err);
+            }
+        }
+    }, [isDark]);
 
     // Precarga de imágenes de glifos y numerales
     useEffect(() => {
@@ -170,9 +195,9 @@ const Selenoide = () => {
         const segY_nemon  = segmentCache.flat.nemontemi.y.slice(0, c.nemontemi);
         const segZ_nemon  = segmentCache.flat.nemontemi.z.slice(0, c.nemontemi);
 
-        // Si cambió de toro, actualizar el aro destacado del toro activo (Traza 1)
+        // Si cambió de toro, actualizar la silueta destacada del toro activo (Traza 1)
         if (ptMeta.toro !== lastToroRef.current) {
-            const newAro = buildActiveToroHighlight(ptMeta.toro, 14.0, 3.5);
+            const newAro = buildActiveToroHighlight(ptMeta.toro, 24.0, 3.0, 0.85);
             Plotly.restyle(plotDiv, {
                 x: [newAro.x],
                 y: [newAro.y],
@@ -220,7 +245,7 @@ const Selenoide = () => {
         if (!lastFrameTimeRef.current) lastFrameTimeRef.current = timestamp;
         const elapsed = timestamp - lastFrameTimeRef.current;
 
-        if (elapsed >= speed) {
+        if (elapsed >= speedRef.current) {
             lastFrameTimeRef.current = timestamp;
             const totalPoints = selenoideData.trajectory.length;
 
@@ -290,10 +315,10 @@ const Selenoide = () => {
         handleGoToDay(366);
     };
 
-    // Eventos de Plotly
+    // Eventos de Plotly (se enlazan una sola vez al inicializar para no interferir con herramientas de cámara)
     const bindPlotlyEvents = (el) => {
-        el.removeAllListeners?.('plotly_hover');
-        el.removeAllListeners?.('plotly_click');
+        if (!el || el._selenoideEventsBound) return;
+        el._selenoideEventsBound = true;
 
         el.on('plotly_hover', (data) => {
             if (followModeRef.current === 'cursor' && !isAnimatingRef.current) {
@@ -305,9 +330,11 @@ const Selenoide = () => {
         });
 
         el.on('plotly_click', (data) => {
-            const pt = data.points[0];
-            if (pt && pt.customdata) {
-                handleGoToDay(pt.customdata);
+            if (followModeRef.current === 'cursor') {
+                const pt = data.points[0];
+                if (pt && pt.customdata) {
+                    updateSidebar(pt.customdata);
+                }
             }
         });
 
@@ -382,7 +409,7 @@ const Selenoide = () => {
             customdata: cat.n,
             name: cat.name
         };
-    }), [labelsVisibility, currentRepresentation, isDark]);
+    }), []);
 
     // Segmentos iniciales de trayectoria activa (usando caché)
     const initialSegments = useMemo(() => {
@@ -408,57 +435,84 @@ const Selenoide = () => {
     const initialPt = selenoideData.trajectory[currentDayRef.current - 1] || selenoideData.trajectory[0];
     const initialMeta = selenoideData.points[initialPt.n];
 
-    const activeToroHighlightTrace = useMemo(() => buildActiveToroHighlight(1, 14.0, 3.5), []);
+    const activeToroHighlightTrace = useMemo(() => buildActiveToroHighlight(1, 24.0, 3.0, 0.85), []);
 
     // Líneas de trayectoria alternadas por toro (impar: gris claro, par: gris oscuro, nemontemi: morado)
-    const trailTraces = [
-        {
-            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 1,3,5.. (Gris Claro)',
-            hoverinfo: 'skip', opacity: 1.0,
-            x: initialSegments.toro_impar.x,
-            y: initialSegments.toro_impar.y,
-            z: initialSegments.toro_impar.z,
-            line: { color: isDark ? '#CBD5E1' : '#94A3B8', width: 1.8 }
-        },
-        {
-            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 2,4,6.. (Gris Oscuro)',
-            hoverinfo: 'skip', opacity: 1.0,
-            x: initialSegments.toro_par.x,
-            y: initialSegments.toro_par.y,
-            z: initialSegments.toro_par.z,
-            line: { color: isDark ? '#475569' : '#1E293B', width: 1.8 }
-        },
-        {
-            type: 'scatter3d', mode: 'lines', name: 'Trayectoria Nemontemi (Morado)',
-            hoverinfo: 'skip', opacity: 1.0,
-            x: initialSegments.nemontemi.x,
-            y: initialSegments.nemontemi.y,
-            z: initialSegments.nemontemi.z,
-            line: { color: '#9333EA', width: 2.8 }
-        }
-    ];
+    const plotData = useMemo(() => {
+        const trailTraces = [
+            {
+                type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 1,3,5.. (Gris Claro)',
+                hoverinfo: 'skip', opacity: 1.0,
+                x: initialSegments.toro_impar.x,
+                y: initialSegments.toro_impar.y,
+                z: initialSegments.toro_impar.z,
+                line: { color: isDark ? '#CBD5E1' : '#94A3B8', width: 1.8 }
+            },
+            {
+                type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 2,4,6.. (Gris Oscuro)',
+                hoverinfo: 'skip', opacity: 1.0,
+                x: initialSegments.toro_par.x,
+                y: initialSegments.toro_par.y,
+                z: initialSegments.toro_par.z,
+                line: { color: isDark ? '#475569' : '#1E293B', width: 1.8 }
+            },
+            {
+                type: 'scatter3d', mode: 'lines', name: 'Trayectoria Nemontemi (Morado)',
+                hoverinfo: 'skip', opacity: 1.0,
+                x: initialSegments.nemontemi.x,
+                y: initialSegments.nemontemi.y,
+                z: initialSegments.nemontemi.z,
+                line: { color: '#9333EA', width: 2.8 }
+            }
+        ];
 
-    // Traza 13: Generador Activo más fino
-    const tracerTrace = {
-        type: 'scatter3d',
-        x: [initialPt.x], y: [initialPt.y], z: [initialPt.z],
-        mode: 'markers+text',
-        marker: {
-            size: 8,
-            color: '#EF4444',
-            symbol: 'circle',
-            line: { color: '#FFFFFF', width: 1.5 }
-        },
-        text: [currentRepresentation === 'numeros' ? `(${initialMeta.q},${initialMeta.r})` : `${initialMeta.numeral}-${initialMeta.symName}`],
-        textposition: 'top center',
-        textfont: {
-            color: isDark ? '#38BDF8' : '#0369A1',
-            size: currentRepresentation === 'numeros' ? 18 : 13,
-            family: 'Arial Black, Arial, sans-serif'
-        },
-        name: 'Generador Activo',
-        hoverinfo: 'skip'
-    };
+        // Traza 13: Generador Activo más fino
+        const tracerTrace = {
+            type: 'scatter3d',
+            x: [initialPt.x], y: [initialPt.y], z: [initialPt.z],
+            mode: 'markers+text',
+            marker: {
+                size: 8,
+                color: '#EF4444',
+                symbol: 'circle',
+                line: { color: '#FFFFFF', width: 1.5 }
+            },
+            text: [currentRepresentation === 'numeros' ? `(${initialMeta.q},${initialMeta.r})` : `${initialMeta.numeral}-${initialMeta.symName}`],
+            textposition: 'top center',
+            textfont: {
+                color: isDark ? '#38BDF8' : '#0369A1',
+                size: currentRepresentation === 'numeros' ? 18 : 13,
+                family: 'Arial Black, Arial, sans-serif'
+            },
+            name: 'Generador Activo',
+            hoverinfo: 'skip'
+        };
+
+        const ringsTrace = buildSelenoideToroRings(73, 24.0, 3.0, 0.85);
+        const outerTorusTrace = buildSelenoideOuterTorus(24.0, 3.85);
+
+        return [
+            ringsTrace,
+            activeToroHighlightTrace,
+            ...categoryTraces,
+            ...trailTraces,
+            tracerTrace,
+            outerTorusTrace
+        ];
+    }, []);
+
+    const plotConfig = useMemo(() => ({
+        responsive: true,
+        displayModeBar: true,
+        displaylogo: false,
+        modeBarButtonsToAdd: ['orbitRotation', 'turntableRotation', 'pan3d', 'zoom3d', 'resetCameraDefault']
+    }), []);
+
+    const plotStyle = useMemo(() => ({ width: '100%', height: '100%' }), []);
+
+    const handlePlotReady = useCallback((figure, el) => {
+        bindPlotlyEvents(el);
+    }, []);
 
     // Alternar representación
     const toggleLabelsRepresentation = (mode) => {
@@ -598,23 +652,11 @@ const Selenoide = () => {
                 {/* Gráfico 3D Plotly */}
                 <Plot
                     ref={plotRef}
-                    data={[
-                        ringsTrace,
-                        activeToroHighlightTrace,
-                        ...categoryTraces,
-                        ...trailTraces,
-                        tracerTrace
-                    ]}
+                    data={plotData}
                     layout={layout}
-                    config={{
-                        responsive: true,
-                        displayModeBar: true,
-                        displaylogo: false,
-                        modeBarButtonsToAdd: ['orbitRotation', 'turntableRotation', 'pan3d', 'zoom3d', 'resetCameraDefault']
-                    }}
-                    style={{ width: '100%', height: '100%' }}
-                    onInitialized={(figure, el) => bindPlotlyEvents(el)}
-                    onUpdate={(figure, el) => bindPlotlyEvents(el)}
+                    config={plotConfig}
+                    style={plotStyle}
+                    onInitialized={handlePlotReady}
                 />
 
                 {/* Línea de Avance del Día Actual (n) - Barra interactiva inferior */}

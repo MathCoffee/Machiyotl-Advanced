@@ -30,11 +30,11 @@ for r in range(20):
 # 2. Parámetros del Selenoide Tórico (Dona de Toros)
 # ============================================================
 # R_macro: Radio mayor de la dona principal donde se distribuyen los 73 toros en círculo.
-# r_toro: Radio del tubo de la dona (radio principal de cada uno de los 73 toros).
-# r_minor: Radio menor del filamento del toro (delgado para alta definición visual).
-R_macro = 14.0
-r_toro = 3.5
-r_minor = 0.5
+# r_toro: Radio del tubo de cada toro (proporción clásica de dona circular ~3.5:1 respecto a r_minor).
+# r_minor: Radio menor del filamento de cada toro (lo bastante amplio para distinguir círculos de puntos).
+R_macro = 24.0
+r_toro = 3.0
+r_minor = 0.85
 
 TOTAL_TOROS = 73
 DIAS_POR_TORO = 260
