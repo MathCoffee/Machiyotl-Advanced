@@ -41,18 +41,20 @@ DIAS_POR_TORO = 260
 TOTAL_DIAS = TOTAL_TOROS * DIAS_POR_TORO  # 18,980 días (52 años de 365 días)
 DIAS_ANIO_SOLAR = 365
 
-def mapear_selenoide_torico(q_val, r_val, dia_global):
+def mapear_selenoide_torico(q_val, r_val, toro_idx):
     """
-    Parametriza el Solenoide Tórico (Dona de Toros):
-    - phi: Ángulo azimutal a lo largo de la dona principal (da 1 vuelta completa en los 18,980 días).
-    - v: Ángulo del Tonalpohualli módulo 13 en la sección transversal del toro.
-    - u: Ángulo del Tonalpohualli módulo 20 en la sección transversal del toro.
+    Parametriza el Solenoide Tórico (Dona de 73 Toros):
+    - phi: Ángulo azimutal FIJO para cada toro (0 a 72), de modo que los 260 días
+           de cada toro se ubican sobre su propio anillo manteniendo la misma estructura
+           de trecenas, veintenas y días regulares que el Toro individual.
+    - v: Ángulo del Tonalpohualli módulo 13 alrededor del anillo del toro.
+    - u: Ángulo del Tonalpohualli módulo 20 en la sección transversal (+72° igual que Toro).
     """
-    phi = 2.0 * np.pi * ((dia_global - 1) / float(TOTAL_DIAS))
+    phi = 2.0 * np.pi * (toro_idx / float(TOTAL_TOROS))
     v = 2.0 * np.pi * (q_val / 13.0)
-    u = 2.0 * np.pi * (r_val / 20.0)
+    u = 2.0 * np.pi * (r_val / 20.0) + (72.0 * np.pi / 180.0)
 
-    # Coordenadas locales en el marco de la sección transversal del toro
+    # Coordenadas locales en el marco del toro
     x_loc = (r_toro + r_minor * np.cos(u)) * np.cos(v)
     z_loc = (r_toro + r_minor * np.cos(u)) * np.sin(v)
     y_loc = r_minor * np.sin(u)
@@ -102,8 +104,8 @@ for n in range(1, TOTAL_DIAS + 1):
     is_nemontemi = (361 <= d_anio <= 365)
     is_inicio_anio = (d_anio == 1)
 
-    # Coordenadas 3D en la dona de toros
-    X, Y, Z = mapear_selenoide_torico(q, r, n)
+    # Coordenadas 3D en el toro k de la dona
+    X, Y, Z = mapear_selenoide_torico(q, r, k)
 
     # Determinación de clase y nombre
     if is_nemontemi:
