@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "generate-data": "python src/components/python/toro_animacion_3d_v3.6.py",
+    "generate-data": "python src/components/python/toro_animacion_3d_v3.6.py && python src/components/python/fractal_animacion_3d.py",
     "dev": "npm run generate-data && vite",
     "build": "vite build",
     "lint": "eslint .",

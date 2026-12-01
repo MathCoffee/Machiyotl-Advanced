@@ -2,18 +2,20 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import Plotly from 'plotly.js-dist-min';
 import _reactPlotly from 'react-plotly.js';
 import createPlotlyComponent from 'react-plotly.js/factory';
-import selenoideData from '../data/selenoideData.json';
+import fractalData from '../data/fractalData.json';
 import MenuLat from './MenuLat';
 import { useTheme } from '../../context/ThemeContext';
 import {
     getImagePath,
-    SELENOIDE_RUMBO_COLORS,
-    SELENOIDE_TRACE_KEYS,
-    buildSelenoideCatContainers,
-    buildSelenoideSegmentCache,
-    buildSelenoideToroRings,
-    buildSelenoideOuterTorus,
-    buildActiveToroHighlight
+    FRACTAL_RUMBO_COLORS,
+    FRACTAL_TRACE_KEYS,
+    buildFractalCatContainers,
+    buildFractalSegmentCache,
+    buildFractalToroRings,
+    buildFractalOuterTorus,
+    buildActiveToroHighlight,
+    obtenerDiaRitual,
+    obtenerDiaRitualCaso
 } from '../funtions/funtions';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
@@ -23,14 +25,14 @@ const Plot = typeof createPlotlyComponent === 'function'
     : PlotComponent;
 
 // Precalcular contenedores de puntos
-const catContainers = buildSelenoideCatContainers(selenoideData);
+const catContainers = buildFractalCatContainers(fractalData);
 
-const Selenoide = () => {
+const Fractal = () => {
     const { theme } = useTheme();
     const isDark = theme === 'dark';
 
-    // Caché incremental creado solo mientras Selenoide está montado (se libera al cambiar de sección)
-    const segmentCache = useMemo(() => buildSelenoideSegmentCache(selenoideData), []);
+    // Caché incremental creado solo mientras FRACTAL está montado (se libera al cambiar de sección)
+    const segmentCache = useMemo(() => buildFractalSegmentCache(fractalData), []);
 
     // Estados requeridos
     const [currentRepresentation, setCurrentRepresentation] = useState('imagenes'); // por default
@@ -38,7 +40,7 @@ const Selenoide = () => {
     const [speed, setSpeed] = useState(150);
     const [currentDay, setCurrentDay] = useState(1);
     const [activeDayData, setActiveDayData] = useState(() => {
-        const data = selenoideData.points['1'];
+        const data = fractalData.points['1'];
         return data ? { day: 1, ...data } : null;
     });
 
@@ -48,15 +50,71 @@ const Selenoide = () => {
     const representationRef = useRef('imagenes');
     const speedRef = useRef(150);
     const [labelsVisibility, setLabelsVisibility] = useState('none');
+    const [fechaInput, setFechaInput] = useState('2026-03-12');
+    const [horaInput, setHoraInput] = useState('');
+    const [fechaResultado, setFechaResultado] = useState(null);
     const currentDayRef = useRef(1);
     const isAnimatingRef = useRef(false);
     const animationFrameIdRef = useRef(null);
     const lastFrameTimeRef = useRef(0);
     const isUserInteractingRef = useRef(false);
     const lastToroRef = useRef(1);
+    const targetStopDayRef = useRef(null);
+    const animStepSizeRef = useRef(1);
+    const savedSceneViewRef = useRef({ camera: null, aspectratio: null });
+    const hasUserInteractedCameraRef = useRef(false);
+    const initialCameraConfig = useMemo(() => ({
+        projection: { type: 'orthographic' },
+        eye: { x: 1.25, y: 1.25, z: 1.35 },
+        center: { x: 0, y: 0, z: 0 }
+    }), []);
+
+    const syncSceneViewToLayout = (el) => {
+        const sceneObj = el?._fullLayout?.scene?._scene;
+        if (!sceneObj) return null;
+
+        if (sceneObj.camera?.view?.lastT && sceneObj.camera?.view?.flush) {
+            sceneObj.camera.view.flush(sceneObj.camera.view.lastT());
+        }
+
+        const liveCam = sceneObj.getCamera?.();
+        const liveAsp = sceneObj.glplot?.getAspectratio?.();
+
+        if (liveCam && el.layout?.scene) {
+            const camCopy = {
+                up: { x: liveCam.up.x, y: liveCam.up.y, z: liveCam.up.z },
+                center: { x: liveCam.center.x, y: liveCam.center.y, z: liveCam.center.z },
+                eye: { x: liveCam.eye.x, y: liveCam.eye.y, z: liveCam.eye.z },
+                projection: { type: liveCam.projection?.type || 'orthographic' }
+            };
+            el.layout.scene.camera = camCopy;
+            if (el._fullLayout?.scene) {
+                el._fullLayout.scene.camera = {
+                    up: { ...camCopy.up },
+                    center: { ...camCopy.center },
+                    eye: { ...camCopy.eye },
+                    projection: { ...camCopy.projection }
+                };
+            }
+            savedSceneViewRef.current.camera = camCopy;
+        }
+
+        if (liveAsp && el.layout?.scene) {
+            const aspCopy = { x: liveAsp.x, y: liveAsp.y, z: liveAsp.z };
+            el.layout.scene.aspectmode = 'manual';
+            el.layout.scene.aspectratio = aspCopy;
+            if (el._fullLayout?.scene) {
+                el._fullLayout.scene.aspectmode = 'manual';
+                el._fullLayout.scene.aspectratio = { ...aspCopy };
+            }
+            savedSceneViewRef.current.aspectratio = aspCopy;
+        }
+
+        return savedSceneViewRef.current;
+    };
 
     const updateSidebar = (day) => {
-        const data = selenoideData.points[day];
+        const data = fractalData.points[day];
         if (data) {
             setActiveDayData({ day, ...data });
             setCurrentDay(day);
@@ -65,7 +123,7 @@ const Selenoide = () => {
 
     // Configuración de la escena 3D en perspectiva toroidal centrada
     const layout = useMemo(() => ({
-        uirevision: 'selenoide-dona-view',
+        uirevision: 'fractal-view',
         paper_bgcolor: isDark ? '#0F172A' : '#F8FAFC',
         plot_bgcolor: isDark ? '#0F172A' : '#F8FAFC',
         margin: { l: 0, r: 0, b: 0, t: 0 },
@@ -75,7 +133,7 @@ const Selenoide = () => {
             zaxis: { visible: false, showgrid: false, zeroline: false },
             bgcolor: isDark ? '#0B1120' : '#FFFFFF',
             aspectmode: 'data',
-            uirevision: 'selenoide-dona-view',
+            uirevision: 'fractal-view',
             camera: {
                 projection: { type: 'orthographic' },
                 eye: { x: 1.25, y: 1.25, z: 1.35 },
@@ -115,6 +173,9 @@ const Selenoide = () => {
         const plotDiv = plotRef.current?.el;
         if (plotDiv && plotDiv._fullLayout) {
             try {
+                if (hasUserInteractedCameraRef.current) {
+                    syncSceneViewToLayout(plotDiv);
+                }
                 Plotly.relayout(plotDiv, {
                     paper_bgcolor: isDark ? '#0F172A' : '#F8FAFC',
                     plot_bgcolor: isDark ? '#0F172A' : '#F8FAFC',
@@ -130,8 +191,8 @@ const Selenoide = () => {
 
     // Precarga de imágenes de glifos y numerales
     useEffect(() => {
-        Object.keys(selenoideData.points).slice(0, 260).forEach((key) => {
-            const data = selenoideData.points[key];
+        Object.keys(fractalData.points).slice(0, 260).forEach((key) => {
+            const data = fractalData.points[key];
             if (data.symFile) {
                 const symImg = new Image();
                 symImg.src = getImagePath(data.symFile);
@@ -142,6 +203,25 @@ const Selenoide = () => {
         });
         currentDayRef.current = 1;
         return () => {
+            isAnimatingRef.current = false;
+            targetStopDayRef.current = null;
+            animStepSizeRef.current = 1;
+            savedSceneViewRef.current = { camera: null, aspectratio: null };
+            hasUserInteractedCameraRef.current = false;
+            const plotDiv = plotRef.current?.el;
+            if (plotDiv) {
+                clearTimeout(plotDiv._wheelTimeout);
+                clearTimeout(plotDiv._mouseSyncTimeout);
+                if (plotDiv._windowMouseUpHandler) {
+                    window.removeEventListener('mouseup', plotDiv._windowMouseUpHandler, true);
+                }
+                if (plotDiv._modebarClickCaptureHandler) {
+                    plotDiv.removeEventListener('click', plotDiv._modebarClickCaptureHandler, true);
+                }
+                if (plotDiv._wheelCaptureHandler) {
+                    plotDiv.removeEventListener('wheel', plotDiv._wheelCaptureHandler, true);
+                }
+            }
             if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
         };
     }, []);
@@ -157,7 +237,12 @@ const Selenoide = () => {
         if (plotAreaRef.current) {
             resizeObserver = new ResizeObserver(() => {
                 const plotDiv = plotRef.current?.el;
-                if (plotDiv) Plotly.Plots.resize(plotDiv);
+                if (plotDiv) {
+                    if (hasUserInteractedCameraRef.current) {
+                        syncSceneViewToLayout(plotDiv);
+                    }
+                    Plotly.Plots.resize(plotDiv);
+                }
             });
             resizeObserver.observe(plotAreaRef.current);
         }
@@ -173,10 +258,10 @@ const Selenoide = () => {
         const plotDiv = plotRef.current?.el;
         if (!plotDiv) return;
 
-        const currentPt = selenoideData.trajectory[targetDay - 1];
+        const currentPt = fractalData.trajectory[targetDay - 1];
         if (!currentPt) return;
 
-        const ptMeta = selenoideData.points[currentPt.n];
+        const ptMeta = fractalData.points[currentPt.n];
         if (!ptMeta) return;
 
         const textLabel = representationRef.current === 'numeros'
@@ -185,15 +270,20 @@ const Selenoide = () => {
 
         // Usar el caché precalculado (evita recorrer ~18,980 puntos en cada frame)
         const c = segmentCache.counts[targetDay];
-        const segX_impar  = segmentCache.flat.toro_impar.x.slice(0, c.toro_impar);
-        const segY_impar  = segmentCache.flat.toro_impar.y.slice(0, c.toro_impar);
-        const segZ_impar  = segmentCache.flat.toro_impar.z.slice(0, c.toro_impar);
-        const segX_par    = segmentCache.flat.toro_par.x.slice(0, c.toro_par);
-        const segY_par    = segmentCache.flat.toro_par.y.slice(0, c.toro_par);
-        const segZ_par    = segmentCache.flat.toro_par.z.slice(0, c.toro_par);
-        const segX_nemon  = segmentCache.flat.nemontemi.x.slice(0, c.nemontemi);
-        const segY_nemon  = segmentCache.flat.nemontemi.y.slice(0, c.nemontemi);
-        const segZ_nemon  = segmentCache.flat.nemontemi.z.slice(0, c.nemontemi);
+        const segX_impar = segmentCache.flat.toro_impar.x.slice(0, c.toro_impar);
+        const segY_impar = segmentCache.flat.toro_impar.y.slice(0, c.toro_impar);
+        const segZ_impar = segmentCache.flat.toro_impar.z.slice(0, c.toro_impar);
+        const segX_par = segmentCache.flat.toro_par.x.slice(0, c.toro_par);
+        const segY_par = segmentCache.flat.toro_par.y.slice(0, c.toro_par);
+        const segZ_par = segmentCache.flat.toro_par.z.slice(0, c.toro_par);
+        const segX_nemon = segmentCache.flat.nemontemi.x.slice(0, c.nemontemi);
+        const segY_nemon = segmentCache.flat.nemontemi.y.slice(0, c.nemontemi);
+        const segZ_nemon = segmentCache.flat.nemontemi.z.slice(0, c.nemontemi);
+
+        // Conservar ángulo y zoom actuales antes de actualizar trazas
+        if (hasUserInteractedCameraRef.current && !isUserInteractingRef.current) {
+            syncSceneViewToLayout(plotDiv);
+        }
 
         // Si cambió de toro, actualizar la silueta destacada del toro activo (Traza 1)
         if (ptMeta.toro !== lastToroRef.current) {
@@ -225,6 +315,8 @@ const Selenoide = () => {
 
         if (followModeRef.current === 'trayectoria') {
             updateSidebar(targetDay);
+        } else {
+            setCurrentDay(targetDay);
         }
     };
 
@@ -247,25 +339,47 @@ const Selenoide = () => {
 
         if (elapsed >= speedRef.current) {
             lastFrameTimeRef.current = timestamp;
-            const totalPoints = selenoideData.trajectory.length;
+            const totalPoints = fractalData.trajectory.length;
+            const stopDay = targetStopDayRef.current !== null
+                ? Math.min(totalPoints, targetStopDayRef.current)
+                : totalPoints;
 
-            if (currentDayRef.current >= totalPoints) {
+            if (currentDayRef.current >= stopDay) {
+                targetStopDayRef.current = null;
+                animStepSizeRef.current = 1;
                 handlePause();
                 return;
             }
 
-            currentDayRef.current += 1;
-            applyDayUpdate(currentDayRef.current);
+            const step = animStepSizeRef.current || 1;
+            const nextDay = Math.min(stopDay, currentDayRef.current + step);
+            currentDayRef.current = nextDay;
+            applyDayUpdate(nextDay);
+
+            if (nextDay >= stopDay) {
+                targetStopDayRef.current = null;
+                animStepSizeRef.current = 1;
+                handlePause();
+                return;
+            }
         }
 
         animationFrameIdRef.current = requestAnimationFrame(runFrameStep);
     };
 
-    const handlePlay = () => {
+    const startAnimation = (preserveTarget = false) => {
+        if (!preserveTarget) {
+            targetStopDayRef.current = null;
+            animStepSizeRef.current = 1;
+        }
         if (isAnimatingRef.current) return;
         isAnimatingRef.current = true;
         lastFrameTimeRef.current = 0;
         animationFrameIdRef.current = requestAnimationFrame(runFrameStep);
+    };
+
+    const handlePlay = () => {
+        startAnimation(false);
     };
 
     const handlePause = () => {
@@ -278,13 +392,50 @@ const Selenoide = () => {
 
     const handleReset = () => {
         handlePause();
+        targetStopDayRef.current = null;
+        animStepSizeRef.current = 1;
+        setFechaResultado(null);
         currentDayRef.current = 1;
         applyDayUpdate(1);
         updateSidebar(1);
     };
 
+    const handleVerFecha = (tipo) => {
+        if (!fechaInput) return;
+        handlePause();
+
+        const res = tipo === 'meza'
+            ? obtenerDiaRitual(fechaInput, horaInput)
+            : obtenerDiaRitualCaso(fechaInput, horaInput);
+
+        if (!res || !res.day) return;
+
+        const totalPoints = fractalData.trajectory.length;
+        const targetDay = Math.max(1, Math.min(totalPoints, res.day));
+
+        setFechaResultado({
+            metodo: tipo === 'meza' ? 'Meza' : 'Caso',
+            ...res,
+            day: targetDay
+        });
+
+        currentDayRef.current = 1;
+        applyDayUpdate(1);
+        updateSidebar(1);
+
+        if (targetDay <= 1) {
+            targetStopDayRef.current = null;
+            animStepSizeRef.current = 1;
+            return;
+        }
+
+        targetStopDayRef.current = targetDay;
+        animStepSizeRef.current = targetDay <= 260 ? 1 : Math.max(1, Math.ceil(targetDay / 160));
+        startAnimation(true);
+    };
+
     const handleGoToDay = (dayNum) => {
-        const clampedDay = Math.max(1, Math.min(selenoideData.trajectory.length, parseInt(dayNum) || 1));
+        const clampedDay = Math.max(1, Math.min(fractalData.trajectory.length, parseInt(dayNum) || 1));
         currentDayRef.current = clampedDay;
         applyDayUpdate(clampedDay);
         updateSidebar(clampedDay);
@@ -296,8 +447,8 @@ const Selenoide = () => {
     };
 
     const handleJumpNextNemontemi = () => {
-        for (let d = currentDayRef.current + 1; d <= selenoideData.trajectory.length; d++) {
-            if (selenoideData.points[d]?.classKey === 'nemontemi') {
+        for (let d = currentDayRef.current + 1; d <= fractalData.trajectory.length; d++) {
+            if (fractalData.points[d]?.classKey === 'nemontemi') {
                 handleGoToDay(d);
                 return;
             }
@@ -306,8 +457,8 @@ const Selenoide = () => {
     };
 
     const handleJumpNextInicioAnio = () => {
-        for (let d = currentDayRef.current + 1; d <= selenoideData.trajectory.length; d++) {
-            if (selenoideData.points[d]?.isInicioAnio && d > 1) {
+        for (let d = currentDayRef.current + 1; d <= fractalData.trajectory.length; d++) {
+            if (fractalData.points[d]?.isInicioAnio && d > 1) {
                 handleGoToDay(d);
                 return;
             }
@@ -317,8 +468,8 @@ const Selenoide = () => {
 
     // Eventos de Plotly (se enlazan una sola vez al inicializar para no interferir con herramientas de cámara)
     const bindPlotlyEvents = (el) => {
-        if (!el || el._selenoideEventsBound) return;
-        el._selenoideEventsBound = true;
+        if (!el || el._FRACTALEventsBound) return;
+        el._FRACTALEventsBound = true;
 
         el.on('plotly_hover', (data) => {
             if (followModeRef.current === 'cursor' && !isAnimatingRef.current) {
@@ -338,12 +489,40 @@ const Selenoide = () => {
             }
         });
 
+        const scheduleSyncView = (delayMs = 150) => {
+            clearTimeout(el._mouseSyncTimeout);
+            el._mouseSyncTimeout = setTimeout(() => {
+                syncSceneViewToLayout(el);
+            }, delayMs);
+        };
+
         const targetContainer = el.querySelector('.gl-container') || el.querySelector('canvas') || el;
         if (targetContainer) {
-            targetContainer.onmousedown = () => { isUserInteractingRef.current = true; };
-            targetContainer.onmouseup = () => { isUserInteractingRef.current = false; };
-            targetContainer.onmouseleave = () => { isUserInteractingRef.current = false; };
+            targetContainer.onmousedown = () => {
+                isUserInteractingRef.current = true;
+                hasUserInteractedCameraRef.current = true;
+            };
+            targetContainer.onmouseup = () => {
+                isUserInteractingRef.current = false;
+                scheduleSyncView(150);
+            };
+            targetContainer.onmouseleave = () => {
+                isUserInteractingRef.current = false;
+            };
         }
+
+        // Capturar fin de arrastre aunque el usuario suelte el clic fuera del canvas
+        const handleWindowMouseUp = () => {
+            if (!isUserInteractingRef.current) return;
+            isUserInteractingRef.current = false;
+            hasUserInteractedCameraRef.current = true;
+            scheduleSyncView(150);
+        };
+        if (el._windowMouseUpHandler) {
+            window.removeEventListener('mouseup', el._windowMouseUpHandler, true);
+        }
+        el._windowMouseUpHandler = handleWindowMouseUp;
+        window.addEventListener('mouseup', handleWindowMouseUp, true);
 
         const handleWheelCapture = (e) => {
             const currentDragmode = el._fullLayout?.scene?.dragmode || el.layout?.scene?.dragmode;
@@ -353,19 +532,76 @@ const Selenoide = () => {
                 return;
             }
             isUserInteractingRef.current = true;
+            hasUserInteractedCameraRef.current = true;
             clearTimeout(el._wheelTimeout);
             el._wheelTimeout = setTimeout(() => {
                 isUserInteractingRef.current = false;
+                syncSceneViewToLayout(el);
             }, 150);
         };
 
         el.removeEventListener('wheel', el._wheelCaptureHandler, true);
         el._wheelCaptureHandler = handleWheelCapture;
         el.addEventListener('wheel', handleWheelCapture, true);
+
+        // Cambiar entre herramientas 3D (Zoom, Pan, Orbital, Turntable) sin reiniciar la cámara ni el tamaño actual
+        const handleModebarClickCapture = (e) => {
+            const btn = e.target?.closest?.('.modebar-btn');
+            if (!btn) return;
+            const attr = btn.getAttribute('data-attr');
+
+            if (attr === 'resetDefault' || attr === 'resetLastSave') {
+                savedSceneViewRef.current = { camera: null, aspectratio: null };
+                hasUserInteractedCameraRef.current = false;
+                if (el.layout?.scene) {
+                    el.layout.scene.aspectmode = 'data';
+                    delete el.layout.scene.aspectratio;
+                    el.layout.scene.camera = { ...initialCameraConfig };
+                }
+                return;
+            }
+
+            if (attr === 'scene.dragmode') {
+                const newDragmode = btn.getAttribute('data-val');
+                if (!newDragmode) return;
+
+                e.stopImmediatePropagation();
+                e.preventDefault();
+
+                hasUserInteractedCameraRef.current = true;
+                syncSceneViewToLayout(el);
+
+                const sceneObj = el._fullLayout?.scene?._scene;
+                if (el.layout?.scene) el.layout.scene.dragmode = newDragmode;
+                if (el._fullLayout?.scene) el._fullLayout.scene.dragmode = newDragmode;
+                const topDragmode = newDragmode === 'pan' ? 'pan' : 'zoom';
+                if (el.layout) el.layout.dragmode = topDragmode;
+                if (el._fullLayout) el._fullLayout.dragmode = topDragmode;
+
+                if (sceneObj?.updateFx) {
+                    sceneObj.updateFx(newDragmode, el._fullLayout?.scene?.hovermode || 'closest');
+                }
+
+                if (el._fullLayout?._modebar?.updateActiveButton) {
+                    el._fullLayout._modebar.updateActiveButton(btn);
+                } else {
+                    const modebarBtns = el.querySelectorAll('.modebar-btn[data-attr="scene.dragmode"]');
+                    modebarBtns.forEach((b) => {
+                        b.classList.toggle('active', b.getAttribute('data-val') === newDragmode);
+                    });
+                }
+            }
+        };
+
+        if (el._modebarClickCaptureHandler) {
+            el.removeEventListener('click', el._modebarClickCaptureHandler, true);
+        }
+        el._modebarClickCaptureHandler = handleModebarClickCapture;
+        el.addEventListener('click', handleModebarClickCapture, true);
     };
 
     // Trazas estáticas de categorías para los 18,980 puntos (Puntos más pequeños y ligeros)
-    const categoryTraces = useMemo(() => SELENOIDE_TRACE_KEYS.map((cat_key) => {
+    const categoryTraces = useMemo(() => FRACTAL_TRACE_KEYS.map((cat_key) => {
         const cat = catContainers[cat_key];
         const isBase = cat_key === 'base';
 
@@ -432,8 +668,8 @@ const Selenoide = () => {
             }
         };
     }, []);
-    const initialPt = selenoideData.trajectory[currentDayRef.current - 1] || selenoideData.trajectory[0];
-    const initialMeta = selenoideData.points[initialPt.n];
+    const initialPt = fractalData.trajectory[currentDayRef.current - 1] || fractalData.trajectory[0];
+    const initialMeta = fractalData.points[initialPt.n];
 
     const activeToroHighlightTrace = useMemo(() => buildActiveToroHighlight(1, 24.0, 3.0, 0.85), []);
 
@@ -488,8 +724,8 @@ const Selenoide = () => {
             hoverinfo: 'skip'
         };
 
-        const ringsTrace = buildSelenoideToroRings(73, 24.0, 3.0, 0.85);
-        const outerTorusTrace = buildSelenoideOuterTorus(24.0, 3.85);
+        const ringsTrace = buildFractalToroRings(73, 24.0, 3.0, 0.85);
+        const outerTorusTrace = buildFractalOuterTorus(24.0, 3.85);
 
         return [
             ringsTrace,
@@ -520,7 +756,11 @@ const Selenoide = () => {
         const plotDiv = plotRef.current?.el;
         if (!plotDiv) return;
 
-        const textMatrix = SELENOIDE_TRACE_KEYS.map((key) =>
+        if (hasUserInteractedCameraRef.current) {
+            syncSceneViewToLayout(plotDiv);
+        }
+
+        const textMatrix = FRACTAL_TRACE_KEYS.map((key) =>
             catContainers[key][mode === 'numeros' ? 'text_num' : 'text_img']
         );
         const fontSizes = mode === 'numeros'
@@ -532,9 +772,9 @@ const Selenoide = () => {
             'textfont.size': fontSizes
         }, [2, 3, 4, 5, 6, 7, 8, 9]);
 
-        const currentPtData = selenoideData.trajectory[currentDayRef.current - 1];
+        const currentPtData = fractalData.trajectory[currentDayRef.current - 1];
         if (currentPtData) {
-            const currentMeta = selenoideData.points[currentPtData.n];
+            const currentMeta = fractalData.points[currentPtData.n];
             if (currentMeta) {
                 const updatedLabel = mode === 'numeros'
                     ? `(${currentMeta.q},${currentMeta.r})`
@@ -552,6 +792,10 @@ const Selenoide = () => {
         setLabelsVisibility(visibilityMode);
         const plotDiv = plotRef.current?.el;
         if (!plotDiv) return;
+
+        if (hasUserInteractedCameraRef.current) {
+            syncSceneViewToLayout(plotDiv);
+        }
 
         const targetIndices = [2, 3, 4, 5, 6, 7, 8, 9];
         if (visibilityMode === 'none') {
@@ -588,16 +832,16 @@ const Selenoide = () => {
     const getBadgeStyle = (meta) => {
         if (!meta) return { bg: '#E2E8F0', color: '#0F172A' };
         if (meta.classKey === 'nemontemi') {
-            return { bg: SELENOIDE_RUMBO_COLORS.nemontemi, color: '#FFFFFF' };
+            return { bg: FRACTAL_RUMBO_COLORS.nemontemi, color: '#FFFFFF' };
         }
         if (meta.classKey === 'inicio_anio') {
-            return { bg: SELENOIDE_RUMBO_COLORS.inicio_anio, color: '#FFFFFF' };
+            return { bg: FRACTAL_RUMBO_COLORS.inicio_anio, color: '#FFFFFF' };
         }
         if (meta.classKey === 'familia_q_1') {
             return { bg: '#00CEC9', color: '#0F172A' };
         }
-        if (SELENOIDE_RUMBO_COLORS[meta.classKey]) {
-            return { bg: SELENOIDE_RUMBO_COLORS[meta.classKey], color: '#0F172A' };
+        if (FRACTAL_RUMBO_COLORS[meta.classKey]) {
+            return { bg: FRACTAL_RUMBO_COLORS[meta.classKey], color: '#0F172A' };
         }
         return { bg: isDark ? '#334155' : '#CBD5E1', color: isDark ? '#F8FAFC' : '#334155' };
     };
@@ -707,7 +951,7 @@ const Selenoide = () => {
                                 onClick={handleJumpNextNemontemi}
                                 title="Saltar al próximo período Nemontemi (5 días morados)"
                                 style={{
-                                    backgroundColor: SELENOIDE_RUMBO_COLORS.nemontemi,
+                                    backgroundColor: FRACTAL_RUMBO_COLORS.nemontemi,
                                     color: '#FFF',
                                     border: 'none',
                                     borderRadius: '6px',
@@ -723,7 +967,7 @@ const Selenoide = () => {
                                 onClick={handleJumpNextInicioAnio}
                                 title="Saltar al próximo inicio de año de 365 días (café)"
                                 style={{
-                                    backgroundColor: SELENOIDE_RUMBO_COLORS.inicio_anio,
+                                    backgroundColor: FRACTAL_RUMBO_COLORS.inicio_anio,
                                     color: '#FFF',
                                     border: 'none',
                                     borderRadius: '6px',
@@ -821,7 +1065,7 @@ const Selenoide = () => {
                 </div>
             </div>
 
-            {/* Menú Lateral del lado derecho de Selenoide interactivo */}
+            {/* Menú Lateral del lado derecho de FRACTAL interactivo */}
             <div id="sidebar" style={{
                 width: '24%',
                 minWidth: '290px',
@@ -866,7 +1110,7 @@ const Selenoide = () => {
                         textTransform: 'uppercase',
                         marginTop: '2px'
                     }}>
-                        Selenoide Tórico 3D · Dona de 73 Toros × 260 Días = 52 Años
+                        FRACTAL Tórico 3D · Toro de 73 Toros × 260 Días = 52 Años
                     </div>
                 </div>
 
@@ -1216,7 +1460,143 @@ const Selenoide = () => {
                     )}
                 </div>
 
-                {/* 5. Velocidad de Animación */}
+                {/* 5. Trayectoria por Fecha (Meza / Caso usando cálculo de Calculadora) */}
+                <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+                    <div style={{
+                        fontSize: 'clamp(9px, 1.2vh, 11px)',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        color: isDark ? '#94A3B8' : '#475569',
+                        marginBottom: '0.3vh'
+                    }}>
+                        Trayectoria por Fecha
+                    </div>
+                    <div style={{
+                        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                        border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
+                        borderRadius: '10px',
+                        padding: '8px 10px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px'
+                    }}>
+                        <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end' }}>
+                            <div style={{ flex: 1.15, display: 'flex', flexDirection: 'column' }}>
+                                <label style={{
+                                    fontSize: '10px',
+                                    fontWeight: 600,
+                                    color: isDark ? '#94A3B8' : '#64748B',
+                                    marginBottom: '2px'
+                                }}>
+                                    Fecha
+                                </label>
+                                <input
+                                    type="date"
+                                    value={fechaInput}
+                                    onChange={(e) => setFechaInput(e.target.value)}
+                                    style={{
+                                        width: '100%',
+                                        fontSize: '11px',
+                                        padding: '4px 6px',
+                                        borderRadius: '6px',
+                                        border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
+                                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                        color: isDark ? '#F8FAFC' : '#0F172A',
+                                        colorScheme: theme
+                                    }}
+                                />
+                            </div>
+                            <div style={{ flex: 0.85, display: 'flex', flexDirection: 'column' }}>
+                                <label style={{
+                                    fontSize: '10px',
+                                    fontWeight: 600,
+                                    color: isDark ? '#94A3B8' : '#64748B',
+                                    marginBottom: '2px'
+                                }}>
+                                    Hora (opc.)
+                                </label>
+                                <input
+                                    type="time"
+                                    value={horaInput}
+                                    onChange={(e) => setHoraInput(e.target.value)}
+                                    style={{
+                                        width: '100%',
+                                        fontSize: '11px',
+                                        padding: '4px 6px',
+                                        borderRadius: '6px',
+                                        border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
+                                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                        color: isDark ? '#F8FAFC' : '#0F172A',
+                                        colorScheme: theme
+                                    }}
+                                />
+                            </div>
+                        </div>
+
+                        <div style={{
+                            fontSize: '9.5px',
+                            color: isDark ? '#94A3B8' : '#64748B',
+                            lineHeight: '1.2'
+                        }}>
+                            * Sin hora se usa la hora de inicio de día correspondiente.
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                                onClick={() => handleVerFecha('meza')}
+                                disabled={!fechaInput}
+                                style={{
+                                    flex: 1,
+                                    padding: '6px 4px',
+                                    backgroundColor: !fechaInput ? (isDark ? '#334155' : '#CBD5E1') : (isDark ? '#0284C7' : '#2563EB'),
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    fontWeight: 700,
+                                    fontSize: '11px',
+                                    cursor: fechaInput ? 'pointer' : 'not-allowed',
+                                    transition: 'all 0.2s ease'
+                                }}
+                            >
+                                Ver Meza
+                            </button>
+                            <button
+                                onClick={() => handleVerFecha('caso')}
+                                disabled={!fechaInput}
+                                style={{
+                                    flex: 1,
+                                    padding: '6px 4px',
+                                    backgroundColor: !fechaInput ? (isDark ? '#334155' : '#CBD5E1') : (isDark ? '#7C3AED' : '#6D28D9'),
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    fontWeight: 700,
+                                    fontSize: '11px',
+                                    cursor: fechaInput ? 'pointer' : 'not-allowed',
+                                    transition: 'all 0.2s ease'
+                                }}
+                            >
+                                Ver Caso
+                            </button>
+                        </div>
+
+                        {fechaResultado && (
+                            <div style={{
+                                fontSize: '10px',
+                                fontWeight: 600,
+                                textAlign: 'center',
+                                padding: '3px 6px',
+                                borderRadius: '6px',
+                                backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+                                color: isDark ? '#38BDF8' : '#1E293B'
+                            }}>
+                                {fechaResultado.metodo}: Día {fechaResultado.day} · Año {fechaResultado.year}/52 ({fechaResultado.cal})
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* 6. Velocidad de Animación */}
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                     <div style={{
                         fontSize: 'clamp(9px, 1.2vh, 11px)',
@@ -1331,22 +1711,22 @@ const Selenoide = () => {
                     borderTop: isDark ? '1px solid #334155' : '1px solid #E2E8F0'
                 }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: SELENOIDE_RUMBO_COLORS.tlahuiztlanpa }}></span> Oriente
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.tlahuiztlanpa }}></span> Oriente
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: SELENOIDE_RUMBO_COLORS.huitztlanpa }}></span> Sur
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.huitztlanpa }}></span> Sur
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: SELENOIDE_RUMBO_COLORS.cihuatlanpa }}></span> Poniente
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.cihuatlanpa }}></span> Poniente
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: SELENOIDE_RUMBO_COLORS.mictlanpa }}></span> Norte
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.mictlanpa }}></span> Norte
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: SELENOIDE_RUMBO_COLORS.nemontemi }}></span> Nemontemi
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.nemontemi }}></span> Nemontemi
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: SELENOIDE_RUMBO_COLORS.inicio_anio }}></span> Inicio Año
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.inicio_anio }}></span> Inicio Año
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#94A3B8' }}></span> Día Regular
@@ -1369,4 +1749,4 @@ const Selenoide = () => {
     );
 };
 
-export default Selenoide;
+export default Fractal;

@@ -1,15 +1,15 @@
-import os
+﻿import os
 import json
 import numpy as np
 
-print("Generando Animación 3D y Datos de Selenoide Tórico (Dona de 73 Toros / Xiuhmolpilli de 52 Años)...")
+print("Generando Animación 3D y Datos de fractal Tórico (Dona de 73 Toros / Xiuhmolpilli de 52 Años)...")
 
 # ============================================================
 # 1. Rutas y Diccionarios de Símbolos
 # ============================================================
 script_dir = os.path.dirname(os.path.abspath(__file__))
 simbolos_dir = os.path.join(script_dir, '..', 'images')
-output_path = os.path.join(script_dir, '..', 'data', 'selenoideData.json')
+output_path = os.path.join(script_dir, '..', 'data', 'fractalData.json')
 
 nombres_simbolos_defecto = {
     0: "flor", 1: "lagarto", 2: "viento", 3: "casa", 4: "lagartija",
@@ -27,10 +27,10 @@ for r in range(20):
     }
 
 # ============================================================
-# 2. Parámetros del Selenoide Tórico (Dona de Toros)
+# 2. Parámetros del fractal Tórico (toro de Toros)
 # ============================================================
-# R_macro: Radio mayor de la dona principal donde se distribuyen los 73 toros en círculo.
-# r_toro: Radio del tubo de cada toro (proporción clásica de dona circular ~3.5:1 respecto a r_minor).
+# R_macro: Radio mayor del toro principal donde se distribuyen los 73 toros en círculo.
+# r_toro: Radio del tubo de cada toro (proporción clásica de toro circular ~3.5:1 respecto a r_minor).
 # r_minor: Radio menor del filamento de cada toro (lo bastante amplio para distinguir círculos de puntos).
 R_macro = 24.0
 r_toro = 3.0
@@ -41,9 +41,9 @@ DIAS_POR_TORO = 260
 TOTAL_DIAS = TOTAL_TOROS * DIAS_POR_TORO  # 18,980 días (52 años de 365 días)
 DIAS_ANIO_SOLAR = 365
 
-def mapear_selenoide_torico(q_val, r_val, toro_idx):
+def mapear_fractal_torico(q_val, r_val, toro_idx):
     """
-    Parametriza el Solenoide Tórico (Dona de 73 Toros):
+    Parametriza el Fractal Tórico (toro de 73 Toros):
     - phi: Ángulo azimutal FIJO para cada toro (0 a 72), de modo que los 260 días
            de cada toro se ubican sobre su propio anillo manteniendo la misma estructura
            de trecenas, veintenas y días regulares que el Toro individual.
@@ -59,7 +59,7 @@ def mapear_selenoide_torico(q_val, r_val, toro_idx):
     z_loc = (r_toro + r_minor * np.cos(u)) * np.sin(v)
     y_loc = r_minor * np.sin(u)
 
-    # Transformación a coordenadas globales de la dona
+    # Transformación a coordenadas globales de fractal toro
     X = (R_macro + x_loc) * np.cos(phi) - y_loc * np.sin(phi)
     Y = (R_macro + x_loc) * np.sin(phi) + y_loc * np.cos(phi)
     Z = z_loc
@@ -104,8 +104,8 @@ for n in range(1, TOTAL_DIAS + 1):
     is_nemontemi = (361 <= d_anio <= 365)
     is_inicio_anio = (d_anio == 1)
 
-    # Coordenadas 3D en el toro k de la dona
-    X, Y, Z = mapear_selenoide_torico(q, r, k)
+    # Coordenadas 3D en el toro k del fractal
+    X, Y, Z = mapear_fractal_torico(q, r, k)
 
     # Determinación de clase y nombre
     if is_nemontemi:
@@ -168,7 +168,7 @@ output_data = {
     "points": points_data,
     "trajectory": trajectory_data,
     "metadata": {
-        "tipo": "Solenoide Tórico (Dona de Toros)",
+        "tipo": "Fractal Tórico (Toro de Toros)",
         "totalToros": TOTAL_TOROS,
         "diasPorToro": DIAS_POR_TORO,
         "totalDias": TOTAL_DIAS,
@@ -184,5 +184,5 @@ os.makedirs(os.path.dirname(output_path), exist_ok=True)
 with open(output_path, "w", encoding="utf-8") as f:
     json.dump(output_data, f, ensure_ascii=False)
 
-print(f"¡Datos de Selenoide Tórico exportados exitosamente en: {output_path}!")
+print(f"¡Datos de fractal Tórico exportados exitosamente en: {output_path}!")
 print(f"Total puntos: {len(points_data)}, Total trayectoria: {len(trajectory_data)}")
