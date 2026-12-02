@@ -3,6 +3,7 @@ import Plotly from 'plotly.js-dist-min';
 import _reactPlotly from 'react-plotly.js';
 import createPlotlyComponent from 'react-plotly.js/factory';
 import fractalData from '../data/fractalData.json';
+import toroData from '../data/toroData.json';
 import MenuLat from './MenuLat';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -15,7 +16,9 @@ import {
     buildFractalOuterTorus,
     buildActiveToroHighlight,
     obtenerDiaRitual,
-    obtenerDiaRitualCaso
+    obtenerDiaRitualCaso,
+    convertirTonalliMeza,
+    tonalliSimbolos
 } from '../funtions/funtions';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
@@ -26,6 +29,100 @@ const Plot = typeof createPlotlyComponent === 'function'
 
 // Precalcular contenedores de puntos
 const catContainers = buildFractalCatContainers(fractalData);
+
+// Dado un día (1..18980) del Fractal, devuelve cuántos días Nemontemi (0..260) se han alcanzado
+const getNemontemiProgress = (day) => {
+    if (!day || day < 1) return 0;
+    const clamped = Math.min(18980, day);
+    const completedYears = Math.floor(clamped / 365);
+    const dayInYear = clamped % 365;
+    if (dayInYear === 0) {
+        return completedYears * 5;
+    }
+    return completedYears * 5 + Math.max(0, dayInYear - 360);
+};
+
+// Dado el índice Nemontemi m (1..260), devuelve el día correspondiente (1..18980) en el Fractal
+const getNemontemiFractalDay = (nemIndex) => {
+    const yearIdx = Math.floor((nemIndex - 1) / 5);
+    const offset = (nemIndex - 1) % 5;
+    return yearIdx * 365 + 361 + offset;
+};
+
+// Silueta ligera del Toro Nemontemi en gris bajo (mismas proporciones R=5, r=1.5 que el Toro normal)
+const buildNemontemiToroSurface = () => {
+    const R_major = 5;
+    const r_minor = 1.5;
+    const steps = 32;
+    const x = [];
+    const y = [];
+    const z = [];
+    for (let i = 0; i < steps; i++) {
+        const v = (2 * Math.PI * i) / (steps - 1);
+        const cosV = Math.cos(v);
+        const sinV = Math.sin(v);
+        const xRow = [];
+        const yRow = [];
+        const zRow = [];
+        for (let j = 0; j < steps; j++) {
+            const u = (2 * Math.PI * j) / (steps - 1);
+            xRow.push((R_major + r_minor * Math.cos(u)) * cosV);
+            yRow.push((R_major + r_minor * Math.cos(u)) * sinV);
+            zRow.push(r_minor * Math.sin(u));
+        }
+        x.push(xRow);
+        y.push(yRow);
+        z.push(zRow);
+    }
+    return {
+        type: 'surface',
+        x, y, z,
+        opacity: 0.14,
+        colorscale: [
+            [0, '#94A3B8'],
+            [0.5, '#CBD5E1'],
+            [1, '#94A3B8']
+        ],
+        showscale: false,
+        lighting: { ambient: 0.85, diffuse: 0.5, specular: 0.15 },
+        hoverinfo: 'skip',
+        name: 'Silueta Toro Nemontemi'
+    };
+};
+
+// Conversión Tonalli Meza por día (1..18980) equivalente a convertirTonalliMeza de funtions.js
+const getMezaTonalliForDay = (day) => {
+    let coincide = false;
+    const k = Math.floor((day - 1) / 365);
+    for (let base = 361; base <= 365; base++) {
+        if (day === base + 365 * k) {
+            coincide = true;
+            break;
+        }
+    }
+    let numeroTonal = 0;
+    let signoTonal = 0;
+    if (coincide) {
+        const i = Math.ceil(day / 365);
+        numeroTonal = ((day - (360 * i)) % 13 + 13) % 13;
+        numeroTonal = numeroTonal <= 0 ? numeroTonal + 13 : numeroTonal;
+        signoTonal = ((day - (360 * i)) % 20 + 20) % 20;
+        signoTonal = signoTonal <= 0 ? signoTonal + 20 : signoTonal;
+    } else {
+        numeroTonal = ((((((day % 13) + 13) % 13) - (5 * k)) % 13) + 13) % 13;
+        numeroTonal = numeroTonal <= 0 ? numeroTonal + 13 : numeroTonal;
+        signoTonal = ((((((day % 20) + 20) % 20) - (5 * k)) % 20) + 20) % 20;
+        signoTonal = signoTonal <= 0 ? signoTonal + 20 : signoTonal;
+    }
+    const symObj = tonalliSimbolos[signoTonal - 1];
+    return {
+        q: numeroTonal % 13,
+        r: signoTonal % 20,
+        numeral: numeroTonal,
+        symName: symObj ? symObj.image.replace('.png', '') : '',
+        symFile: symObj ? symObj.image : ''
+    };
+};
 
 const Fractal = () => {
     const { theme } = useTheme();
@@ -63,13 +160,30 @@ const Fractal = () => {
     const animStepSizeRef = useRef(1);
     const savedSceneViewRef = useRef({ camera: null, aspectratio: null });
     const hasUserInteractedCameraRef = useRef(false);
+    const mezaModeRef = useRef(false);
+    const targetMezaOverrideRef = useRef(null);
     const initialCameraConfig = useMemo(() => ({
         projection: { type: 'orthographic' },
         eye: { x: 1.25, y: 1.25, z: 1.35 },
         center: { x: 0, y: 0, z: 0 }
     }), []);
 
-    const syncSceneViewToLayout = (el) => {
+    // Referencias y estado del gráfico inferior Toro Nemontemi (260 puntos)
+    const [nemLabelsVisible, setNemLabelsVisible] = useState(false);
+    const nemLabelsVisibleRef = useRef(false);
+    const nemPlotRef = useRef(null);
+    const nemPlotAreaRef = useRef(null);
+    const nemSavedViewRef = useRef({ camera: null, aspectratio: null });
+    const nemHasInteractedCameraRef = useRef(false);
+    const nemIsInteractingRef = useRef(false);
+    const lastNemontemiCountRef = useRef(0);
+    const nemInitialCameraConfig = useMemo(() => ({
+        projection: { type: 'orthographic' },
+        eye: { x: 1.35, y: 1.35, z: 1.25 },
+        center: { x: 0, y: 0, z: 0 }
+    }), []);
+
+    const syncSceneViewToLayout = (el, viewRef = savedSceneViewRef) => {
         const sceneObj = el?._fullLayout?.scene?._scene;
         if (!sceneObj) return null;
 
@@ -96,7 +210,7 @@ const Fractal = () => {
                     projection: { ...camCopy.projection }
                 };
             }
-            savedSceneViewRef.current.camera = camCopy;
+            viewRef.current.camera = camCopy;
         }
 
         if (liveAsp && el.layout?.scene) {
@@ -107,14 +221,167 @@ const Fractal = () => {
                 el._fullLayout.scene.aspectmode = 'manual';
                 el._fullLayout.scene.aspectratio = { ...aspCopy };
             }
-            savedSceneViewRef.current.aspectratio = aspCopy;
+            viewRef.current.aspectratio = aspCopy;
         }
 
-        return savedSceneViewRef.current;
+        return viewRef.current;
+    };
+
+    const getPointMeta = (day, useMeza = mezaModeRef.current) => {
+        const base = fractalData.points[day];
+        if (!base) return null;
+        if (!useMeza) return base;
+        const override = targetMezaOverrideRef.current;
+        if (override && override.day === day) {
+            return { ...base, ...override.meta };
+        }
+        return { ...base, ...getMezaTonalliForDay(day) };
+    };
+
+    const applyCategoryTraceLabels = (plotDiv, mode, useMeza, includeHover = true) => {
+        if (!plotDiv) return;
+        if (hasUserInteractedCameraRef.current) {
+            syncSceneViewToLayout(plotDiv);
+        }
+
+        const fontSizes = mode === 'numeros'
+            ? [9, 9, 10, 10, 10, 10, 10, 10]
+            : [9, 9, 11, 11, 11, 11, 11, 11];
+
+        if (!useMeza) {
+            const textMatrix = FRACTAL_TRACE_KEYS.map((key) =>
+                catContainers[key][mode === 'numeros' ? 'text_num' : 'text_img']
+            );
+            const restyleObj = {
+                text: textMatrix,
+                'textfont.size': fontSizes
+            };
+            if (includeHover) {
+                restyleObj.hovertext = FRACTAL_TRACE_KEYS.map((key) => catContainers[key].hover);
+            }
+            Plotly.restyle(plotDiv, restyleObj, [2, 3, 4, 5, 6, 7, 8, 9]);
+            return;
+        }
+
+        const textMatrix = [];
+        const hoverMatrix = includeHover ? [] : null;
+        for (let k = 0; k < FRACTAL_TRACE_KEYS.length; k++) {
+            const cat = catContainers[FRACTAL_TRACE_KEYS[k]];
+            const len = cat.n.length;
+            const texts = new Array(len);
+            const hovers = includeHover ? new Array(len) : null;
+            for (let idx = 0; idx < len; idx++) {
+                const n = cat.n[idx];
+                const pt = getPointMeta(n, true);
+                texts[idx] = mode === 'numeros'
+                    ? `(${pt.q},${pt.r})`
+                    : `${pt.numeral}-${pt.symName}`;
+                if (includeHover) {
+                    hovers[idx] =
+                        `Día ${n} · T.${pt.toro}/73 · A.${pt.anio}/52<br>` +
+                        `<b>${pt.numeral} ${pt.symName.toUpperCase()}</b> (${pt.q}, ${pt.r})<br>` +
+                        `${pt.className}`;
+                }
+            }
+            textMatrix.push(texts);
+            if (includeHover) hoverMatrix.push(hovers);
+        }
+
+        const restyleObj = {
+            text: textMatrix,
+            'textfont.size': fontSizes
+        };
+        if (includeHover) {
+            restyleObj.hovertext = hoverMatrix;
+        }
+        Plotly.restyle(plotDiv, restyleObj, [2, 3, 4, 5, 6, 7, 8, 9]);
+    };
+
+    // Helpers para el gráfico inferior Toro Nemontemi (260 puntos)
+    const buildNemontemiLabelsPayload = (mode, useMeza) => {
+        const len = toroData.trajectory.length; // 260
+        const texts = new Array(len);
+        const hovers = new Array(len);
+        for (let idx = 0; idx < len; idx++) {
+            const nemIndex = idx + 1;
+            const fractalDay = getNemontemiFractalDay(nemIndex);
+            const pt = getPointMeta(fractalDay, useMeza);
+            texts[idx] = mode === 'numeros'
+                ? `(${pt.q},${pt.r})`
+                : `${pt.numeral}-${pt.symName}`;
+            hovers[idx] =
+                `Nemontemi ${nemIndex}/260 · Día Fractal ${fractalDay}<br>` +
+                `<b>${pt.numeral} ${pt.symName.toUpperCase()}</b> (${pt.q}, ${pt.r})<br>` +
+                `${pt.className}`;
+        }
+        return { texts, hovers };
+    };
+
+    const updateNemontemiTraceLabels = (mode, useMeza) => {
+        const nemDiv = nemPlotRef.current?.el;
+        if (!nemDiv) return;
+        if (nemHasInteractedCameraRef.current && !nemIsInteractingRef.current) {
+            syncSceneViewToLayout(nemDiv, nemSavedViewRef);
+        }
+        const { texts, hovers } = buildNemontemiLabelsPayload(mode, useMeza);
+        Plotly.restyle(nemDiv, {
+            text: [texts],
+            hovertext: [hovers]
+        }, [1]);
+
+        const nemCount = lastNemontemiCountRef.current;
+        if (nemCount > 0) {
+            const activeLabel = texts[nemCount - 1];
+            Plotly.restyle(nemDiv, {
+                text: [[activeLabel]],
+                'textfont.size': [mode === 'numeros' ? 16 : 12]
+            }, [3]);
+        }
+    };
+
+    const updateNemontemiToroProgress = (targetDay) => {
+        const nemCount = getNemontemiProgress(targetDay);
+        if (nemCount === lastNemontemiCountRef.current) return;
+        lastNemontemiCountRef.current = nemCount;
+
+        const nemDiv = nemPlotRef.current?.el;
+        if (!nemDiv) return;
+        if (nemHasInteractedCameraRef.current && !nemIsInteractingRef.current) {
+            syncSceneViewToLayout(nemDiv, nemSavedViewRef);
+        }
+
+        if (nemCount <= 0) {
+            Plotly.restyle(nemDiv, {
+                x: [[], []],
+                y: [[], []],
+                z: [[], []],
+                text: [null, []]
+            }, [2, 3]);
+            return;
+        }
+
+        const slice = toroData.trajectory.slice(0, nemCount);
+        const lineX = slice.map((p) => p.x);
+        const lineY = slice.map((p) => p.y);
+        const lineZ = slice.map((p) => p.z);
+        const headPt = slice[nemCount - 1];
+        const fractalDay = getNemontemiFractalDay(nemCount);
+        const ptMeta = getPointMeta(fractalDay);
+        const headText = ptMeta
+            ? (representationRef.current === 'numeros' ? `(${ptMeta.q},${ptMeta.r})` : `${ptMeta.numeral}-${ptMeta.symName}`)
+            : '';
+
+        Plotly.restyle(nemDiv, {
+            x: [lineX, [headPt.x]],
+            y: [lineY, [headPt.y]],
+            z: [lineZ, [headPt.z]],
+            text: [null, [headText]],
+            'textfont.size': [null, [representationRef.current === 'numeros' ? 16 : 12]]
+        }, [2, 3]);
     };
 
     const updateSidebar = (day) => {
-        const data = fractalData.points[day];
+        const data = getPointMeta(day);
         if (data) {
             setActiveDayData({ day, ...data });
             setCurrentDay(day);
@@ -174,7 +441,7 @@ const Fractal = () => {
         if (plotDiv && plotDiv._fullLayout) {
             try {
                 if (hasUserInteractedCameraRef.current) {
-                    syncSceneViewToLayout(plotDiv);
+                    syncSceneViewToLayout(plotDiv, savedSceneViewRef);
                 }
                 Plotly.relayout(plotDiv, {
                     paper_bgcolor: isDark ? '#0F172A' : '#F8FAFC',
@@ -185,6 +452,28 @@ const Fractal = () => {
                 });
             } catch (err) {
                 console.warn('Theme relayout skipped:', err);
+            }
+        }
+        const nemDiv = nemPlotRef.current?.el;
+        if (nemDiv && nemDiv._fullLayout) {
+            try {
+                if (nemHasInteractedCameraRef.current) {
+                    syncSceneViewToLayout(nemDiv, nemSavedViewRef);
+                }
+                Plotly.relayout(nemDiv, {
+                    paper_bgcolor: isDark ? '#0B1120' : '#FFFFFF',
+                    plot_bgcolor: isDark ? '#0B1120' : '#FFFFFF',
+                    'scene.bgcolor': isDark ? '#0B1120' : '#FFFFFF',
+                    'modebar.color': isDark ? '#64748B' : '#94A3B8',
+                    'modebar.activecolor': isDark ? '#C084FC' : '#7E22CE'
+                });
+                Plotly.restyle(nemDiv, {
+                    'marker.color': isDark ? '#64748B' : '#94A3B8',
+                    'marker.line.color': isDark ? '#94A3B8' : '#CBD5E1',
+                    'textfont.color': nemLabelsVisibleRef.current ? (isDark ? '#E2E8F0' : '#1E293B') : 'rgba(0,0,0,0)'
+                }, [1]);
+            } catch (err) {
+                console.warn('Nemontemi theme relayout skipped:', err);
             }
         }
     }, [isDark]);
@@ -206,45 +495,71 @@ const Fractal = () => {
             isAnimatingRef.current = false;
             targetStopDayRef.current = null;
             animStepSizeRef.current = 1;
+            mezaModeRef.current = false;
+            targetMezaOverrideRef.current = null;
             savedSceneViewRef.current = { camera: null, aspectratio: null };
             hasUserInteractedCameraRef.current = false;
-            const plotDiv = plotRef.current?.el;
-            if (plotDiv) {
-                clearTimeout(plotDiv._wheelTimeout);
-                clearTimeout(plotDiv._mouseSyncTimeout);
-                if (plotDiv._windowMouseUpHandler) {
-                    window.removeEventListener('mouseup', plotDiv._windowMouseUpHandler, true);
+            nemSavedViewRef.current = { camera: null, aspectratio: null };
+            nemHasInteractedCameraRef.current = false;
+            nemIsInteractingRef.current = false;
+            nemLabelsVisibleRef.current = false;
+            lastNemontemiCountRef.current = 0;
+
+            const cleanupPlotDiv = (div) => {
+                if (!div) return;
+                clearTimeout(div._wheelTimeout);
+                clearTimeout(div._mouseSyncTimeout);
+                if (div._windowMouseUpHandler) {
+                    window.removeEventListener('mouseup', div._windowMouseUpHandler, true);
                 }
-                if (plotDiv._modebarClickCaptureHandler) {
-                    plotDiv.removeEventListener('click', plotDiv._modebarClickCaptureHandler, true);
+                if (div._modebarClickCaptureHandler) {
+                    div.removeEventListener('click', div._modebarClickCaptureHandler, true);
                 }
-                if (plotDiv._wheelCaptureHandler) {
-                    plotDiv.removeEventListener('wheel', plotDiv._wheelCaptureHandler, true);
+                if (div._wheelCaptureHandler) {
+                    div.removeEventListener('wheel', div._wheelCaptureHandler, true);
                 }
-            }
+            };
+            cleanupPlotDiv(plotRef.current?.el);
+            cleanupPlotDiv(nemPlotRef.current?.el);
+
             if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
         };
     }, []);
 
-    // Observer para redimensionar el gráfico responsivamente
+    // Observer para redimensionar ambos gráficos responsivamente
     useEffect(() => {
         const timer = setTimeout(() => {
             const plotDiv = plotRef.current?.el;
             if (plotDiv) Plotly.Plots.resize(plotDiv);
+            const nemDiv = nemPlotRef.current?.el;
+            if (nemDiv) Plotly.Plots.resize(nemDiv);
         }, 120);
 
         let resizeObserver;
-        if (plotAreaRef.current) {
-            resizeObserver = new ResizeObserver(() => {
-                const plotDiv = plotRef.current?.el;
-                if (plotDiv) {
-                    if (hasUserInteractedCameraRef.current) {
-                        syncSceneViewToLayout(plotDiv);
+        if (plotAreaRef.current || nemPlotAreaRef.current) {
+            resizeObserver = new ResizeObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.target === plotAreaRef.current) {
+                        const plotDiv = plotRef.current?.el;
+                        if (plotDiv) {
+                            if (hasUserInteractedCameraRef.current) {
+                                syncSceneViewToLayout(plotDiv, savedSceneViewRef);
+                            }
+                            Plotly.Plots.resize(plotDiv);
+                        }
+                    } else if (entry.target === nemPlotAreaRef.current) {
+                        const nemDiv = nemPlotRef.current?.el;
+                        if (nemDiv) {
+                            if (nemHasInteractedCameraRef.current) {
+                                syncSceneViewToLayout(nemDiv, nemSavedViewRef);
+                            }
+                            Plotly.Plots.resize(nemDiv);
+                        }
                     }
-                    Plotly.Plots.resize(plotDiv);
-                }
+                });
             });
-            resizeObserver.observe(plotAreaRef.current);
+            if (plotAreaRef.current) resizeObserver.observe(plotAreaRef.current);
+            if (nemPlotAreaRef.current) resizeObserver.observe(nemPlotAreaRef.current);
         }
 
         return () => {
@@ -261,7 +576,7 @@ const Fractal = () => {
         const currentPt = fractalData.trajectory[targetDay - 1];
         if (!currentPt) return;
 
-        const ptMeta = fractalData.points[currentPt.n];
+        const ptMeta = getPointMeta(currentPt.n);
         if (!ptMeta) return;
 
         const textLabel = representationRef.current === 'numeros'
@@ -318,6 +633,9 @@ const Fractal = () => {
         } else {
             setCurrentDay(targetDay);
         }
+
+        // Sincronizar avance de los Nemontemi en el Toro Nemontemi inferior
+        updateNemontemiToroProgress(targetDay);
     };
 
     const runFrameStep = (timestamp) => {
@@ -379,6 +697,12 @@ const Fractal = () => {
     };
 
     const handlePlay = () => {
+        if (mezaModeRef.current) {
+            mezaModeRef.current = false;
+            targetMezaOverrideRef.current = null;
+            applyCategoryTraceLabels(plotRef.current?.el, representationRef.current, false, true);
+            updateNemontemiTraceLabels(representationRef.current, false);
+        }
         startAnimation(false);
     };
 
@@ -395,6 +719,12 @@ const Fractal = () => {
         targetStopDayRef.current = null;
         animStepSizeRef.current = 1;
         setFechaResultado(null);
+        if (mezaModeRef.current) {
+            mezaModeRef.current = false;
+            targetMezaOverrideRef.current = null;
+            applyCategoryTraceLabels(plotRef.current?.el, representationRef.current, false, true);
+            updateNemontemiTraceLabels(representationRef.current, false);
+        }
         currentDayRef.current = 1;
         applyDayUpdate(1);
         updateSidebar(1);
@@ -404,7 +734,8 @@ const Fractal = () => {
         if (!fechaInput) return;
         handlePause();
 
-        const res = tipo === 'meza'
+        const isMeza = tipo === 'meza';
+        const res = isMeza
             ? obtenerDiaRitual(fechaInput, horaInput)
             : obtenerDiaRitualCaso(fechaInput, horaInput);
 
@@ -413,8 +744,41 @@ const Fractal = () => {
         const totalPoints = fractalData.trajectory.length;
         const targetDay = Math.max(1, Math.min(totalPoints, res.day));
 
+        const plotDiv = plotRef.current?.el;
+        const wasMeza = mezaModeRef.current;
+
+        if (isMeza) {
+            const tonalliMeza = convertirTonalliMeza(fechaInput, horaInput);
+            const numVal = parseInt(tonalliMeza?.numeroT?.español, 10);
+            const symIdx = tonalliSimbolos.findIndex((s) => s.image === tonalliMeza?.signoT?.image);
+            targetMezaOverrideRef.current = (!isNaN(numVal) && symIdx !== -1)
+                ? {
+                    day: targetDay,
+                    meta: {
+                        q: numVal % 13,
+                        r: (symIdx + 1) % 20,
+                        numeral: numVal,
+                        symName: tonalliSimbolos[symIdx].image.replace('.png', ''),
+                        symFile: tonalliSimbolos[symIdx].image
+                    }
+                }
+                : null;
+            mezaModeRef.current = true;
+            if (!wasMeza) {
+                applyCategoryTraceLabels(plotDiv, representationRef.current, true, true);
+                updateNemontemiTraceLabels(representationRef.current, true);
+            }
+        } else {
+            targetMezaOverrideRef.current = null;
+            mezaModeRef.current = false;
+            if (wasMeza) {
+                applyCategoryTraceLabels(plotDiv, representationRef.current, false, true);
+                updateNemontemiTraceLabels(representationRef.current, false);
+            }
+        }
+
         setFechaResultado({
-            metodo: tipo === 'meza' ? 'Meza' : 'Caso',
+            metodo: isMeza ? 'Meza' : 'Caso',
             ...res,
             day: targetDay
         });
@@ -430,7 +794,7 @@ const Fractal = () => {
         }
 
         targetStopDayRef.current = targetDay;
-        animStepSizeRef.current = targetDay <= 260 ? 1 : Math.max(1, Math.ceil(targetDay / 160));
+        animStepSizeRef.current = 1;
         startAnimation(true);
     };
 
@@ -750,41 +1114,255 @@ const Fractal = () => {
         bindPlotlyEvents(el);
     }, []);
 
+    // Eventos y persistencia de cámara 3D para el gráfico inferior Toro Nemontemi
+    const bindNemontemiEvents = (el) => {
+        if (!el || el._NEMONTEMIEventsBound) return;
+        el._NEMONTEMIEventsBound = true;
+
+        const scheduleSyncView = (delayMs = 150) => {
+            clearTimeout(el._mouseSyncTimeout);
+            el._mouseSyncTimeout = setTimeout(() => {
+                syncSceneViewToLayout(el, nemSavedViewRef);
+            }, delayMs);
+        };
+
+        const targetContainer = el.querySelector('.gl-container') || el.querySelector('canvas') || el;
+        if (targetContainer) {
+            targetContainer.onmousedown = () => {
+                nemIsInteractingRef.current = true;
+                nemHasInteractedCameraRef.current = true;
+            };
+            targetContainer.onmouseup = () => {
+                nemIsInteractingRef.current = false;
+                scheduleSyncView(150);
+            };
+            targetContainer.onmouseleave = () => {
+                nemIsInteractingRef.current = false;
+            };
+        }
+
+        const handleWindowMouseUp = () => {
+            if (!nemIsInteractingRef.current) return;
+            nemIsInteractingRef.current = false;
+            nemHasInteractedCameraRef.current = true;
+            scheduleSyncView(150);
+        };
+        if (el._windowMouseUpHandler) {
+            window.removeEventListener('mouseup', el._windowMouseUpHandler, true);
+        }
+        el._windowMouseUpHandler = handleWindowMouseUp;
+        window.addEventListener('mouseup', handleWindowMouseUp, true);
+
+        const handleWheelCapture = (e) => {
+            const currentDragmode = el._fullLayout?.scene?.dragmode || el.layout?.scene?.dragmode;
+            if (currentDragmode !== 'zoom') {
+                e.stopImmediatePropagation();
+                return;
+            }
+            nemIsInteractingRef.current = true;
+            nemHasInteractedCameraRef.current = true;
+            clearTimeout(el._wheelTimeout);
+            el._wheelTimeout = setTimeout(() => {
+                nemIsInteractingRef.current = false;
+                syncSceneViewToLayout(el, nemSavedViewRef);
+            }, 150);
+        };
+        el.removeEventListener('wheel', el._wheelCaptureHandler, true);
+        el._wheelCaptureHandler = handleWheelCapture;
+        el.addEventListener('wheel', handleWheelCapture, true);
+
+        const handleModebarClickCapture = (e) => {
+            const btn = e.target?.closest?.('.modebar-btn');
+            if (!btn) return;
+            const attr = btn.getAttribute('data-attr');
+
+            if (attr === 'resetDefault' || attr === 'resetLastSave') {
+                nemSavedViewRef.current = { camera: null, aspectratio: null };
+                nemHasInteractedCameraRef.current = false;
+                if (el.layout?.scene) {
+                    el.layout.scene.aspectmode = 'data';
+                    delete el.layout.scene.aspectratio;
+                    el.layout.scene.camera = { ...nemInitialCameraConfig };
+                }
+                return;
+            }
+
+            if (attr === 'scene.dragmode') {
+                const newDragmode = btn.getAttribute('data-val');
+                if (!newDragmode) return;
+
+                e.stopImmediatePropagation();
+                e.preventDefault();
+
+                nemHasInteractedCameraRef.current = true;
+                syncSceneViewToLayout(el, nemSavedViewRef);
+
+                const sceneObj = el._fullLayout?.scene?._scene;
+                if (el.layout?.scene) el.layout.scene.dragmode = newDragmode;
+                if (el._fullLayout?.scene) el._fullLayout.scene.dragmode = newDragmode;
+                const topDragmode = newDragmode === 'pan' ? 'pan' : 'zoom';
+                if (el.layout) el.layout.dragmode = topDragmode;
+                if (el._fullLayout) el._fullLayout.dragmode = topDragmode;
+
+                if (sceneObj?.updateFx) {
+                    sceneObj.updateFx(newDragmode, el._fullLayout?.scene?.hovermode || 'closest');
+                }
+
+                if (el._fullLayout?._modebar?.updateActiveButton) {
+                    el._fullLayout._modebar.updateActiveButton(btn);
+                } else {
+                    const modebarBtns = el.querySelectorAll('.modebar-btn[data-attr="scene.dragmode"]');
+                    modebarBtns.forEach((b) => {
+                        b.classList.toggle('active', b.getAttribute('data-val') === newDragmode);
+                    });
+                }
+            }
+        };
+
+        if (el._modebarClickCaptureHandler) {
+            el.removeEventListener('click', el._modebarClickCaptureHandler, true);
+        }
+        el._modebarClickCaptureHandler = handleModebarClickCapture;
+        el.addEventListener('click', handleModebarClickCapture, true);
+    };
+
+    const handleNemPlotReady = useCallback((figure, el) => {
+        bindNemontemiEvents(el);
+    }, []);
+
+    const nemLayout = useMemo(() => ({
+        uirevision: 'nemontemi-toro-view',
+        paper_bgcolor: isDark ? '#0B1120' : '#FFFFFF',
+        plot_bgcolor: isDark ? '#0B1120' : '#FFFFFF',
+        margin: { l: 0, r: 0, b: 0, t: 0 },
+        scene: {
+            xaxis: { visible: false, showgrid: false, zeroline: false },
+            yaxis: { visible: false, showgrid: false, zeroline: false },
+            zaxis: { visible: false, showgrid: false, zeroline: false },
+            bgcolor: isDark ? '#0B1120' : '#FFFFFF',
+            aspectmode: 'data',
+            uirevision: 'nemontemi-toro-view',
+            camera: {
+                projection: { type: 'orthographic' },
+                eye: { x: 1.35, y: 1.35, z: 1.25 },
+                center: { x: 0, y: 0, z: 0 }
+            }
+        },
+        showlegend: false,
+        modebar: {
+            orientation: 'h',
+            bgcolor: 'transparent',
+            color: isDark ? '#64748B' : '#94A3B8',
+            activecolor: isDark ? '#C084FC' : '#7E22CE'
+        }
+    }), []);
+
+    const nemPlotData = useMemo(() => {
+        const surface = buildNemontemiToroSurface();
+        const { texts, hovers } = buildNemontemiLabelsPayload(currentRepresentation, false);
+        const ptsX = toroData.trajectory.map((p) => p.x);
+        const ptsY = toroData.trajectory.map((p) => p.y);
+        const ptsZ = toroData.trajectory.map((p) => p.z);
+
+        // Traza 1: 260 puntos en color gris dispuestos en anillos como el Toro normal
+        const grayPointsTrace = {
+            type: 'scatter3d',
+            x: ptsX,
+            y: ptsY,
+            z: ptsZ,
+            mode: 'markers+text',
+            marker: {
+                size: 4.5,
+                color: isDark ? '#64748B' : '#94A3B8',
+                symbol: 'circle',
+                line: { color: isDark ? '#94A3B8' : '#CBD5E1', width: 0.6 }
+            },
+            text: texts,
+            textposition: 'top center',
+            textfont: {
+                color: 'rgba(0,0,0,0)',
+                size: 10,
+                family: 'Arial, sans-serif'
+            },
+            hovertext: hovers,
+            hoverinfo: 'text',
+            name: 'Puntos Nemontemi (260)'
+        };
+
+        // Traza 2: Trayectoria Nemontemi en morado
+        const nemPathTrace = {
+            type: 'scatter3d',
+            mode: 'lines',
+            x: [],
+            y: [],
+            z: [],
+            line: { color: '#9333EA', width: 4.5 },
+            hoverinfo: 'skip',
+            name: 'Trayectoria Nemontemi'
+        };
+
+        // Traza 3: Punto activo de Nemontemi
+        const nemHeadTrace = {
+            type: 'scatter3d',
+            mode: 'markers+text',
+            x: [],
+            y: [],
+            z: [],
+            marker: {
+                size: 7.5,
+                color: '#9333EA',
+                symbol: 'circle',
+                line: { color: '#FFFFFF', width: 1.5 }
+            },
+            text: [],
+            textposition: 'top center',
+            textfont: {
+                color: isDark ? '#E9D5FF' : '#6B21A8',
+                size: 12,
+                family: 'Arial Black, Arial, sans-serif'
+            },
+            hoverinfo: 'skip',
+            name: 'Nemontemi Actual'
+        };
+
+        return [surface, grayPointsTrace, nemPathTrace, nemHeadTrace];
+    }, []);
+
+    const toggleNemontemiLabels = (show) => {
+        setNemLabelsVisible(show);
+        nemLabelsVisibleRef.current = show;
+        const nemDiv = nemPlotRef.current?.el;
+        if (!nemDiv) return;
+        if (nemHasInteractedCameraRef.current) {
+            syncSceneViewToLayout(nemDiv, nemSavedViewRef);
+        }
+        Plotly.restyle(nemDiv, {
+            'textfont.color': show ? (isDark ? '#E2E8F0' : '#1E293B') : 'rgba(0,0,0,0)'
+        }, [1]);
+    };
+
     // Alternar representación
     const toggleLabelsRepresentation = (mode) => {
         setCurrentRepresentation(mode);
         const plotDiv = plotRef.current?.el;
-        if (!plotDiv) return;
+        if (plotDiv) {
+            applyCategoryTraceLabels(plotDiv, mode, mezaModeRef.current, false);
 
-        if (hasUserInteractedCameraRef.current) {
-            syncSceneViewToLayout(plotDiv);
-        }
-
-        const textMatrix = FRACTAL_TRACE_KEYS.map((key) =>
-            catContainers[key][mode === 'numeros' ? 'text_num' : 'text_img']
-        );
-        const fontSizes = mode === 'numeros'
-            ? [9, 9, 10, 10, 10, 10, 10, 10]
-            : [9, 9, 11, 11, 11, 11, 11, 11];
-
-        Plotly.restyle(plotDiv, {
-            text: textMatrix,
-            'textfont.size': fontSizes
-        }, [2, 3, 4, 5, 6, 7, 8, 9]);
-
-        const currentPtData = fractalData.trajectory[currentDayRef.current - 1];
-        if (currentPtData) {
-            const currentMeta = fractalData.points[currentPtData.n];
-            if (currentMeta) {
-                const updatedLabel = mode === 'numeros'
-                    ? `(${currentMeta.q},${currentMeta.r})`
-                    : `${currentMeta.numeral}-${currentMeta.symName}`;
-                Plotly.restyle(plotDiv, {
-                    text: [[updatedLabel]],
-                    'textfont.size': mode === 'numeros' ? 18 : 13
-                }, [13]);
+            const currentPtData = fractalData.trajectory[currentDayRef.current - 1];
+            if (currentPtData) {
+                const currentMeta = getPointMeta(currentPtData.n);
+                if (currentMeta) {
+                    const updatedLabel = mode === 'numeros'
+                        ? `(${currentMeta.q},${currentMeta.r})`
+                        : `${currentMeta.numeral}-${currentMeta.symName}`;
+                    Plotly.restyle(plotDiv, {
+                        text: [[updatedLabel]],
+                        'textfont.size': mode === 'numeros' ? 18 : 13
+                    }, [13]);
+                }
             }
         }
+        updateNemontemiTraceLabels(mode, mezaModeRef.current);
     };
 
     // Alternar visibilidad de etiquetas
@@ -849,16 +1427,26 @@ const Fractal = () => {
     const badgeStyle = getBadgeStyle(activeDayData);
 
     return (
-        <div id="app-container" style={{
+        <div style={{
             display: 'flex',
-            width: '100vw',
-            height: '100vh',
+            flexDirection: 'column',
+            width: '100%',
             backgroundColor: isDark ? '#0B1120' : '#F8FAFC',
             color: isDark ? '#F8FAFC' : '#0F172A',
             fontFamily: 'Arial, sans-serif',
-            overflow: 'hidden',
             transition: 'background-color 0.3s ease, color 0.3s ease'
         }}>
+            <div id="app-container" style={{
+                display: 'flex',
+                width: '100%',
+                height: '100vh',
+                position: 'relative',
+                backgroundColor: isDark ? '#0B1120' : '#F8FAFC',
+                color: isDark ? '#F8FAFC' : '#0F172A',
+                fontFamily: 'Arial, sans-serif',
+                overflow: 'hidden',
+                transition: 'background-color 0.3s ease, color 0.3s ease'
+            }}>
             {/* Menú de Navegación Lateral Desplegable */}
             <MenuLat />
 
@@ -1743,6 +2331,121 @@ const Fractal = () => {
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
                         <span style={{ width: '12px', height: '2.5px', backgroundColor: '#9333EA' }}></span> Recorrido Nemontemi
                     </span>
+                </div>
+            </div>
+            </div>
+
+            {/* Sección inferior: Gráfico 3D Toro Nemontemi (260 puntos) */}
+            <div id="nemontemi-section" style={{
+                width: '100%',
+                padding: '18px 24px 24px 24px',
+                borderTop: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
+                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+                transition: 'background-color 0.3s ease, border-color 0.3s ease'
+            }}>
+                <div style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '12px'
+                }}>
+                    <div>
+                        <h5 style={{
+                            margin: 0,
+                            fontWeight: 800,
+                            color: isDark ? '#C084FC' : '#7E22CE'
+                        }}>
+                            Toro Nemontemi (260 Días · 52 × 5)
+                        </h5>
+                        <div style={{
+                            fontSize: '12px',
+                            color: isDark ? '#94A3B8' : '#64748B'
+                        }}>
+                            Recorrido acumulado de los 5 días Nemontemi por año solar sobre los 260 puntos del Toro
+                        </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                            onClick={() => toggleNemontemiLabels(false)}
+                            style={{
+                                padding: '7px 14px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                border: 'none',
+                                borderRadius: '8px',
+                                cursor: 'pointer',
+                                backgroundColor: !nemLabelsVisible ? '#7E22CE' : (isDark ? '#1E293B' : '#E2E8F0'),
+                                color: !nemLabelsVisible ? '#FFFFFF' : (isDark ? '#CBD5E1' : '#334155'),
+                                transition: 'all 0.2s ease'
+                            }}
+                        >
+                            Ocultar Coordenadas
+                        </button>
+                        <button
+                            onClick={() => toggleNemontemiLabels(true)}
+                            style={{
+                                padding: '7px 14px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                border: 'none',
+                                borderRadius: '8px',
+                                cursor: 'pointer',
+                                backgroundColor: nemLabelsVisible ? '#7E22CE' : (isDark ? '#1E293B' : '#E2E8F0'),
+                                color: nemLabelsVisible ? '#FFFFFF' : (isDark ? '#CBD5E1' : '#334155'),
+                                transition: 'all 0.2s ease'
+                            }}
+                        >
+                            Mostrar Coordenadas
+                        </button>
+                    </div>
+                </div>
+
+                <div ref={nemPlotAreaRef} style={{
+                    width: '100%',
+                    height: '76vh',
+                    minHeight: '500px',
+                    position: 'relative',
+                    borderRadius: '14px',
+                    overflow: 'hidden',
+                    border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
+                    backgroundColor: isDark ? '#0B1120' : '#FFFFFF'
+                }}>
+                    <div style={{
+                        position: 'absolute',
+                        top: '12px',
+                        left: '16px',
+                        zIndex: 10,
+                        fontSize: '11px',
+                        color: isDark ? '#94A3B8' : '#64748B',
+                        fontWeight: '400',
+                        pointerEvents: 'none',
+                        backgroundColor: isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(248, 250, 252, 0.85)',
+                        backdropFilter: 'blur(4px)',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                    }}>
+                        <span style={{ color: '#9333EA', fontWeight: 'bold' }}>🛈</span>
+                        Usa las herramientas de cámara 3D a la derecha para rotar, mover y hacer zoom en el Toro Nemontemi.
+                    </div>
+
+                    <Plot
+                        ref={nemPlotRef}
+                        data={nemPlotData}
+                        layout={nemLayout}
+                        config={plotConfig}
+                        style={plotStyle}
+                        onInitialized={handleNemPlotReady}
+                    />
                 </div>
             </div>
         </div>
