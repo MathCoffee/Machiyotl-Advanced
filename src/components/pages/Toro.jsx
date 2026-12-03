@@ -12,7 +12,7 @@ const Plot = typeof createPlotlyComponent === 'function'
 import { getImagePath, RUMBO_COLORS, TRACE_KEYS, surfaceTrace, getSlidersSteps, buildCatContainers, getRumboSegments as _getRumboSegments } from '../funtions/funtions';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
-// La rotaciÃ³n poloidal de 72Â° ya estÃ¡ aplicada en toroData.json (generado por toro_animacion_3d_v3.6.py)
+// La rotación poloidal de 72° ya está aplicada en toroData.json (generado por toro_animacion_3d_v3.6.py)
 const slidersSteps = getSlidersSteps(toroData.trajectory);
 const catContainers = buildCatContainers(toroData);
 const getRumboSegments = (maxDay) => _getRumboSegments(maxDay, toroData);
@@ -30,6 +30,7 @@ const Toro = () => {
     const plotAreaRef = useRef(null);
     const followModeRef = useRef('trayectoria');
     const representationRef = useRef('imagenes');
+    const speedRef = useRef(300);
     const [labelsVisibility, setLabelsVisibility] = useState('none');
     const currentDayRef = useRef(1);
     const isAnimatingRef = useRef(false);
@@ -65,7 +66,7 @@ const Toro = () => {
             active: 0,
             yanchor: 'top',
             xanchor: 'left',
-            currentvalue: { font: { size: 13, color: '#0284C7' }, prefix: 'DÃ­a Actual (n): ', visible: true, xanchor: 'right' },
+            currentvalue: { font: { size: 13, color: '#0284C7' }, prefix: 'Día Actual (n): ', visible: true, xanchor: 'right' },
             transition: { duration: 0 },
             pad: { b: 10, t: 10 },
             len: 0.9,
@@ -82,6 +83,9 @@ const Toro = () => {
     useEffect(() => {
         representationRef.current = currentRepresentation;
     }, [currentRepresentation]);
+    useEffect(() => {
+        speedRef.current = speed;
+    }, [speed]);
     useEffect(() => {
         Object.keys(toroData.points).forEach((key) => {
             const data = toroData.points[key];
@@ -135,7 +139,7 @@ const Toro = () => {
         }
         if (!lastFrameTimeRef.current) lastFrameTimeRef.current = timestamp;
         const elapsed = timestamp - lastFrameTimeRef.current;
-        if (elapsed >= speed) {
+        if (elapsed >= speedRef.current) {
             lastFrameTimeRef.current = timestamp;
             const totalPoints = toroData.trajectory.length;
             if (currentDayRef.current >= totalPoints) {
@@ -243,16 +247,35 @@ const Toro = () => {
                         layoutRef.current.scene.camera = el.layout.scene.camera;
                     }
                     layoutRef.current.sliders[0].active = day - 1;
-                    const updatedData = [...el.data];
-                    updatedData[7] = { ...updatedData[7], x: segments.tlahuiztlanpa.map(s => s.x), y: segments.tlahuiztlanpa.map(s => s.y), z: segments.tlahuiztlanpa.map(s => s.z) };
-                    updatedData[8] = { ...updatedData[8], x: segments.huitztlanpa.map(s => s.x), y: segments.huitztlanpa.map(s => s.y), z: segments.huitztlanpa.map(s => s.z) };
-                    updatedData[9] = { ...updatedData[9], x: segments.cihuatlanpa.map(s => s.x), y: segments.cihuatlanpa.map(s => s.y), z: segments.cihuatlanpa.map(s => s.z) };
-                    updatedData[10] = { ...updatedData[10], x: segments.mictlanpa.map(s => s.x), y: segments.mictlanpa.map(s => s.y), z: segments.mictlanpa.map(s => s.z) };
-                    updatedData[11] = {
-                        ...updatedData[11], x: [[currentPt.x]], y: [[currentPt.y]], z: [[currentPt.z]], text: [[textLabel]],
-                        textfont: { ...updatedData[11].textfont, size: representationRef.current === 'numeros' ? 28 : 16 }
-                    };
-                    Plotly.react(el, updatedData, layoutRef.current);
+                    Plotly.restyle(el, {
+                        x: [
+                            segments.tlahuiztlanpa.map(s => s.x),
+                            segments.huitztlanpa.map(s => s.x),
+                            segments.cihuatlanpa.map(s => s.x),
+                            segments.mictlanpa.map(s => s.x),
+                            [currentPt.x]
+                        ],
+                        y: [
+                            segments.tlahuiztlanpa.map(s => s.y),
+                            segments.huitztlanpa.map(s => s.y),
+                            segments.cihuatlanpa.map(s => s.y),
+                            segments.mictlanpa.map(s => s.y),
+                            [currentPt.y]
+                        ],
+                        z: [
+                            segments.tlahuiztlanpa.map(s => s.z),
+                            segments.huitztlanpa.map(s => s.z),
+                            segments.cihuatlanpa.map(s => s.z),
+                            segments.mictlanpa.map(s => s.z),
+                            [currentPt.z]
+                        ],
+                        text: [null, null, null, null, [textLabel]],
+                        'textfont.size': [null, null, null, null, [representationRef.current === 'numeros' ? 28 : 16]]
+                    }, [7, 8, 9, 10, 11]);
+                    Plotly.relayout(el, {
+                        'sliders[0].active': day - 1,
+                        'scene.camera': layoutRef.current.scene.camera
+                    });
                 }
             }
         });
@@ -316,27 +339,30 @@ const Toro = () => {
             customdata: cat.n,
             name: cat.name
         };
-    }), [labelsVisibility, currentRepresentation]);
-    const initialSegments = getRumboSegments(currentDayRef.current);
-    const initialPt = toroData.trajectory[currentDayRef.current - 1] || toroData.trajectory[0];
-    const initialMeta = toroData.points[initialPt.n];
-    const trailTraces = [
-        { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Oriente', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.tlahuiztlanpa.map(s => s.x), y: initialSegments.tlahuiztlanpa.map(s => s.y), z: initialSegments.tlahuiztlanpa.map(s => s.z), line: { color: RUMBO_COLORS.tlahuiztlanpa, width: 5.5 } },
-        { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Sur', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.huitztlanpa.map(s => s.x), y: initialSegments.huitztlanpa.map(s => s.y), z: initialSegments.huitztlanpa.map(s => s.z), line: { color: RUMBO_COLORS.huitztlanpa, width: 5.5 } },
-        { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Poniente', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.cihuatlanpa.map(s => s.x), y: initialSegments.cihuatlanpa.map(s => s.y), z: initialSegments.cihuatlanpa.map(s => s.z), line: { color: RUMBO_COLORS.cihuatlanpa, width: 5.5 } },
-        { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Norte', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.mictlanpa.map(s => s.x), y: initialSegments.mictlanpa.map(s => s.y), z: initialSegments.mictlanpa.map(s => s.z), line: { color: RUMBO_COLORS.mictlanpa, width: 5.5 } }
-    ];
-    const tracerTrace = {
-        type: 'scatter3d',
-        x: [initialPt.x], y: [initialPt.y], z: [initialPt.z],
-        mode: 'markers+text',
-        marker: { size: 10, color: '#EF4444', symbol: 'circle', line: { color: '#FFFFFF', width: 1.5 } },
-        text: [currentRepresentation === 'numeros' ? `(${initialMeta.q},${initialMeta.r})` : `${initialMeta.numeral}-${initialMeta.symName}`],
-        textposition: 'top center',
-        textfont: { color: '#022249ff', size: currentRepresentation === 'numeros' ? 28 : 16, family: 'Arial, sans-serif' },
-        name: 'Generador Activo',
-        hoverinfo: 'skip'
-    };
+    }), []);
+    const plotData = useMemo(() => {
+        const initialSegments = getRumboSegments(currentDayRef.current);
+        const initialPt = toroData.trajectory[currentDayRef.current - 1] || toroData.trajectory[0];
+        const initialMeta = toroData.points[initialPt.n];
+        const trailTraces = [
+            { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Oriente', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.tlahuiztlanpa.map(s => s.x), y: initialSegments.tlahuiztlanpa.map(s => s.y), z: initialSegments.tlahuiztlanpa.map(s => s.z), line: { color: RUMBO_COLORS.tlahuiztlanpa, width: 5.5 } },
+            { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Sur', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.huitztlanpa.map(s => s.x), y: initialSegments.huitztlanpa.map(s => s.y), z: initialSegments.huitztlanpa.map(s => s.z), line: { color: RUMBO_COLORS.huitztlanpa, width: 5.5 } },
+            { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Poniente', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.cihuatlanpa.map(s => s.x), y: initialSegments.cihuatlanpa.map(s => s.y), z: initialSegments.cihuatlanpa.map(s => s.z), line: { color: RUMBO_COLORS.cihuatlanpa, width: 5.5 } },
+            { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Norte', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.mictlanpa.map(s => s.x), y: initialSegments.mictlanpa.map(s => s.y), z: initialSegments.mictlanpa.map(s => s.z), line: { color: RUMBO_COLORS.mictlanpa, width: 5.5 } }
+        ];
+        const tracerTrace = {
+            type: 'scatter3d',
+            x: [initialPt.x], y: [initialPt.y], z: [initialPt.z],
+            mode: 'markers+text',
+            marker: { size: 10, color: '#EF4444', symbol: 'circle', line: { color: '#FFFFFF', width: 1.5 } },
+            text: [currentRepresentation === 'numeros' ? `(${initialMeta.q},${initialMeta.r})` : `${initialMeta.numeral}-${initialMeta.symName}`],
+            textposition: 'top center',
+            textfont: { color: '#022249ff', size: currentRepresentation === 'numeros' ? 28 : 16, family: 'Arial, sans-serif' },
+            name: 'Generador Activo',
+            hoverinfo: 'skip'
+        };
+        return [surfaceTrace, ...categoryTraces, ...trailTraces, tracerTrace];
+    }, []);
     const toggleLabelsRepresentation = (mode) => {
         setCurrentRepresentation(mode);
         const plotDiv = plotRef.current?.el;
@@ -380,10 +406,6 @@ const Toro = () => {
     const updatePlaySpeed = (val) => {
         const newSpeed = parseInt(val);
         setSpeed(newSpeed);
-        if (isAnimatingRef.current) {
-            clearInterval(animationIntervalRef.current);
-            animationIntervalRef.current = setInterval(runFrameStep, newSpeed);
-        }
     };
     return (
         <div id="app-container" style={{ display: 'flex', width: '100vw', height: '100vh', backgroundColor: isDark ? '#0F172A' : '#F8FAFC', color: isDark ? '#F8FAFC' : '#0F172A', fontFamily: 'Arial, sans-serif', overflow: 'hidden', transition: 'background-color 0.3s ease, color 0.3s ease' }}>
@@ -406,11 +428,11 @@ const Toro = () => {
                     alignItems: 'center',
                     gap: '4px'
                 }}>
-                    <span style={{ color: '#2563EB' }}>ðŸ›ˆ</span> Usa estas herramientas para manipular la cÃ¡mara 3D cuando la reproducciÃ³n del grÃ¡fico este en pausaâ†’
+                    <span style={{ color: '#2563EB' }}>🛈</span> Usa estas herramientas para manipular la cámara 3D cuando la reproducción del gráfico este en pausa→
                 </div>
                 <Plot
                     ref={plotRef}
-                    data={[surfaceTrace, ...categoryTraces, ...trailTraces, tracerTrace]}
+                    data={plotData}
                     layout={layout}
                     config={{
                         responsive: true,
@@ -440,19 +462,19 @@ const Toro = () => {
                 transition: 'background-color 0.3s ease, border-color 0.3s ease'
             }}>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <h1 style={{ margin: '0', fontSize: 'clamp(1vw, 2.1vh, 20px)', fontWeight: 800, color: isDark ? '#F8FAFC' : '#0F172A', lineHeight: '1.2', transition: 'color 0.3s ease' }}>KÄuhnemismachiyotl</h1>
+                    <h1 style={{ margin: '0', fontSize: 'clamp(1vw, 2.1vh, 20px)', fontWeight: 800, color: isDark ? '#F8FAFC' : '#0F172A', lineHeight: '1.2', transition: 'color 0.3s ease' }}>Kāuhnemismachiyotl</h1>
                     <h5 style={{ margin: '0', fontSize: 'clamp(1.3vw, 2.2vh, 16px)', fontWeight: 790, color: isDark ? '#F8FAFC' : '#0F172A', lineHeight: '1', transition: 'color 0.3s ease' }}>Tonalpohualli</h5>
-                    <div className="subtitle" style={{ fontSize: 'clamp(0.7vw, 1.1vh, 10px)', color: '#64748B', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', marginTop: '2px' }}>Toro Interactivo 3D - Modelo Zâ‚â‚ƒ âŠ• Zâ‚‚â‚€</div>
+                    <div className="subtitle" style={{ fontSize: 'clamp(0.7vw, 1.1vh, 10px)', color: '#64748B', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', marginTop: '2px' }}>Toro Interactivo 3D - Modelo Z₁₃ ⊕ Z₂₀</div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div className="section-label" style={{ fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 700, textTransform: 'uppercase', color: isDark ? '#94A3B8' : '#475569', marginBottom: '0.4vh', transition: 'color 0.3s ease' }}>Controles de ReproducciÃ³n</div>
+                    <div className="section-label" style={{ fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 700, textTransform: 'uppercase', color: isDark ? '#94A3B8' : '#475569', marginBottom: '0.4vh', transition: 'color 0.3s ease' }}>Controles de Reproducción</div>
                     <div style={{ display: 'flex', gap: '8px' }}>
-                        <button onClick={handlePlay} style={{ flex: 1, padding: 'clamp(0.9vw, 0.8vh, 8px)', backgroundColor: '#10B981', color: '#0F172A', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', fontSize: 'clamp(10px, 1.3vh, 12px)' }}>â–º Play</button>
-                        <button onClick={handlePause} style={{ flex: 1, padding: 'clamp(0.9vw, 0.8vh, 8px)', backgroundColor: '#EF4444', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', fontSize: 'clamp(10px, 1.3vh, 12px)' }}>â¸ Pause</button>
+                        <button onClick={handlePlay} style={{ flex: 1, padding: 'clamp(0.9vw, 0.8vh, 8px)', backgroundColor: '#10B981', color: '#0F172A', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', fontSize: 'clamp(10px, 1.3vh, 12px)' }}>► Play</button>
+                        <button onClick={handlePause} style={{ flex: 1, padding: 'clamp(0.9vw, 0.8vh, 8px)', backgroundColor: '#EF4444', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', fontSize: 'clamp(10px, 1.3vh, 12px)' }}>⏸ Pause</button>
                     </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div className="section-label" style={{ fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 700, textTransform: 'uppercase', color: isDark ? '#94A3B8' : '#475569', marginBottom: '0.4vh', transition: 'color 0.3s ease' }}>RepresentaciÃ³n</div>
+                    <div className="section-label" style={{ fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 700, textTransform: 'uppercase', color: isDark ? '#94A3B8' : '#475569', marginBottom: '0.4vh', transition: 'color 0.3s ease' }}>Representación</div>
                     <div className="selector-container" style={{ display: 'flex', backgroundColor: isDark ? '#0F172A' : '#F1F5F9', borderRadius: '8px', padding: '3px', transition: 'background-color 0.3s ease' }}>
                         <button className={`selector-btn ${currentRepresentation === 'numeros' ? 'active' : ''}`} onClick={() => toggleLabelsRepresentation('numeros')} style={{ flex: 1, padding: 'clamp(0.9vw, 0.7vh, 7px) 3px', fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 600, border: 'none', borderRadius: '6px', cursor: 'pointer', backgroundColor: currentRepresentation === 'numeros' ? (isDark ? '#38BDF8' : '#2563EB') : 'transparent', color: currentRepresentation === 'numeros' ? (isDark ? '#0F172A' : '#FFFFFF') : (isDark ? '#94A3B8' : '#64748B'), transition: 'all 0.3s ease' }}>
                             Pares (q, r)
@@ -466,7 +488,7 @@ const Toro = () => {
                     <div className="section-label" style={{ fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 700, textTransform: 'uppercase', color: isDark ? '#94A3B8' : '#475569', marginBottom: '0.4vh', transition: 'color 0.3s ease' }}>Modo de Seguimiento</div>
                     <div className="selector-container" style={{ display: 'flex', backgroundColor: isDark ? '#0F172A' : '#F1F5F9', borderRadius: '8px', padding: '3px', transition: 'background-color 0.3s ease' }}>
                         <button className={`selector-btn ${followMode === 'cursor' ? 'active' : ''}`} onClick={() => setFollowMode('cursor')} style={{ flex: 1, padding: 'clamp(0.9vw, 0.7vh, 7px) 3px', fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 600, border: 'none', borderRadius: '6px', cursor: 'pointer', backgroundColor: followMode === 'cursor' ? (isDark ? '#2563EB' : '#1D4ED8') : 'transparent', color: followMode === 'cursor' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'), transition: 'all 0.3s ease' }}>
-                            Al SeÃ±alar
+                            Al Señalar
                         </button>
                         <button className={`selector-btn ${followMode === 'trayectoria' ? 'active' : ''}`} onClick={() => setFollowMode('trayectoria')} style={{ flex: 1, padding: 'clamp(0.9vw, 0.7vh, 7px) 3px', fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 600, border: 'none', borderRadius: '6px', cursor: 'pointer', backgroundColor: followMode === 'trayectoria' ? (isDark ? '#2563EB' : '#1D4ED8') : 'transparent', color: followMode === 'trayectoria' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'), transition: 'all 0.3s ease' }}>
                             Al Animar
@@ -490,18 +512,18 @@ const Toro = () => {
                     {activeDayData ? (
                         <div id="details-content" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8vh' }}>
-                                <span style={{ fontSize: 'clamp(0.6vw, 1.2vh, 11px)', fontWeight: 800, backgroundColor: isDark ? '#334155' : '#E2E8F0', padding: '2px 10px', borderRadius: '12px', color: isDark ? '#38BDF8' : '#2563EB', fontFamily: 'monospace', transition: 'all 0.3s ease' }}>DÃ­a {activeDayData.day}</span>
+                                <span style={{ fontSize: 'clamp(0.6vw, 1.2vh, 11px)', fontWeight: 800, backgroundColor: isDark ? '#334155' : '#E2E8F0', padding: '2px 10px', borderRadius: '12px', color: isDark ? '#38BDF8' : '#2563EB', fontFamily: 'monospace', transition: 'all 0.3s ease' }}>Día {activeDayData.day}</span>
                                 <span style={{ fontSize: 'clamp(0.6vw, 1.1vh, 9px)', fontWeight: 700, textTransform: 'uppercase', padding: '2px 9px', borderRadius: '12px', color: '#0F172A', backgroundColor: RUMBO_COLORS[activeDayData.classKey] || '#FFF' }}>{activeDayData.className}</span>
                             </div>
                             {currentRepresentation === 'numeros' ? (
                                 <div className="visual-numeros" style={{ display: 'flex', gap: '8px', flexGrow: 1, alignItems: 'center' }}>
                                     <div style={{ flex: 1, backgroundColor: isDark ? '#1E293B' : '#FFFFFF', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0', borderRadius: '8px', padding: '0.6vh 2px', display: 'flex', flexDirection: 'column', textAlign: 'center', justifyContent: 'center', transition: 'background-color 0.3s ease, border-color 0.3s ease' }}>
                                         <span style={{ fontSize: 'clamp(3vw, 3.5vh, 28px)', fontWeight: 800, color: isDark ? '#F87171' : '#DC2626', lineHeight: '1.1', transition: 'color 0.3s ease' }}>{activeDayData.q}</span>
-                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#64748B', textTransform: 'uppercase', marginTop: '2px', transition: 'color 0.3s ease' }}>mÃ³dulo 13</span>
+                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#64748B', textTransform: 'uppercase', marginTop: '2px', transition: 'color 0.3s ease' }}>módulo 13</span>
                                     </div>
                                     <div style={{ flex: 1, backgroundColor: isDark ? '#1E293B' : '#FFFFFF', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0', borderRadius: '8px', padding: '0.6vh 2px', display: 'flex', flexDirection: 'column', textAlign: 'center', justifyContent: 'center', transition: 'background-color 0.3s ease, border-color 0.3s ease' }}>
                                         <span style={{ fontSize: 'clamp(3vw, 3.5vh, 28px)', fontWeight: 800, color: isDark ? '#34D399' : '#16A34A', lineHeight: '1.1', transition: 'color 0.3s ease' }}>{activeDayData.r}</span>
-                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#64748B', textTransform: 'uppercase', marginTop: '2px', transition: 'color 0.3s ease' }}>mÃ³dulo 20</span>
+                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#64748B', textTransform: 'uppercase', marginTop: '2px', transition: 'color 0.3s ease' }}>módulo 20</span>
                                     </div>
                                 </div>
                             ) : (
@@ -526,12 +548,12 @@ const Toro = () => {
                         </div>
                     ) : (
                         <div style={{ color: isDark ? '#94A3B8' : '#475569', fontSize: 'clamp(10px, 1.3vh, 12px)', textAlign: 'center', transition: 'color 0.3s ease' }}>
-                            Usa los controles o interactÃºa con el modelo 3D para ver su recorrido.
+                            Usa los controles o interactúa con el modelo 3D para ver su recorrido.
                         </div>
                     )}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div className="section-label" style={{ fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 700, textTransform: 'uppercase', color: isDark ? '#94A3B8' : '#475569', marginBottom: '0.4vh', transition: 'color 0.3s ease' }}>Velocidad de AnimaciÃ³n</div>
+                    <div className="section-label" style={{ fontSize: 'clamp(9px, 1.2vh, 11px)', fontWeight: 700, textTransform: 'uppercase', color: isDark ? '#94A3B8' : '#475569', marginBottom: '0.4vh', transition: 'color 0.3s ease' }}>Velocidad de Animación</div>
                     <div style={{ backgroundColor: isDark ? '#0F172A' : '#F8FAFC', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0', borderRadius: '12px', padding: 'clamp(6px, 1vh, 10px) 10px', transition: 'all 0.3s ease' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4vh' }}>
                             <span style={{ fontSize: 'clamp(9px, 1.2vh, 11px)', color: '#64748B', fontWeight: 600 }}>Intervalo:</span>
@@ -559,7 +581,7 @@ const Toro = () => {
                                 transition: 'all 0.3s ease'
                             }}
                         >
-                            â€¢ Ocultar Coordenadas
+                            • Ocultar Coordenadas
                         </button>
                         <button
                             onClick={() => toggleLabelsVisibility('highlights')}
@@ -577,7 +599,7 @@ const Toro = () => {
                                 transition: 'all 0.3s ease'
                             }}
                         >
-                            â€¢ Mostrar Solo Destacados
+                            • Mostrar Solo Destacados
                         </button>
                         <button
                             onClick={() => toggleLabelsVisibility('all')}
@@ -595,7 +617,7 @@ const Toro = () => {
                                 transition: 'all 0.3s ease'
                             }}
                         >
-                            â€¢ Mostrar Todas
+                            • Mostrar Todas
                         </button>
                     </div>
                 </div><br />

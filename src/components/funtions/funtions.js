@@ -1,4 +1,4 @@
-const images = import.meta.glob('../images/*.png', { eager: true, import: 'default' });
+﻿const images = import.meta.glob('../images/*.png', { eager: true, import: 'default' });
 export const getImagePath = (imageName) => {
     const path = `../images/${imageName}`;
     return images[path] || '';
@@ -1167,10 +1167,10 @@ export const handleLoadPrevious = (
 };
 
 // ==============================================================================
-// FUNCIONES Y CONSTANTES PARA EL COMPONENTE SELENOIDE (Dona de 73 Toros / Xiuhmolpilli)
+// FUNCIONES Y CONSTANTES PARA EL COMPONENTE FRACTAL (Dona de 73 Toros / Xiuhmolpilli)
 // ==============================================================================
 
-export const SELENOIDE_RUMBO_COLORS = {
+export const FRACTAL_RUMBO_COLORS = {
     tlahuiztlanpa: '#F1C40F', // Oriente, Este (Amarillo)
     huitztlanpa: '#0984E3',   // Sur (Azul)
     cihuatlanpa: '#D63031',   // Poniente, Oeste (Rojo)
@@ -1180,7 +1180,7 @@ export const SELENOIDE_RUMBO_COLORS = {
     inicio_anio: '#D97706'    // Inicio de año de 365 días (Café dorado)
 };
 
-export const SELENOIDE_TRACE_KEYS = [
+export const FRACTAL_TRACE_KEYS = [
     'base',
     'familia_q_1',
     'tlahuiztlanpa',
@@ -1191,7 +1191,7 @@ export const SELENOIDE_TRACE_KEYS = [
     'inicio_anio'
 ];
 
-export const buildSelenoideCatContainers = (selenoideData) => {
+export const buildFractalCatContainers = (fractalData) => {
     // Puntos calibrados a tamaño uniforme de trecena (3.5px) y forma circular
     const containers = {
         base: {
@@ -1204,32 +1204,32 @@ export const buildSelenoideCatContainers = (selenoideData) => {
         },
         tlahuiztlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: SELENOIDE_RUMBO_COLORS.tlahuiztlanpa, symbol: 'circle', name: 'Tlahuiztlanpa (Oriente)'
+            size: 3.5, color: FRACTAL_RUMBO_COLORS.tlahuiztlanpa, symbol: 'circle', name: 'Tlahuiztlanpa (Oriente)'
         },
         huitztlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: SELENOIDE_RUMBO_COLORS.huitztlanpa, symbol: 'circle', name: 'Huitztlanpa (Sur)'
+            size: 3.5, color: FRACTAL_RUMBO_COLORS.huitztlanpa, symbol: 'circle', name: 'Huitztlanpa (Sur)'
         },
         cihuatlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: SELENOIDE_RUMBO_COLORS.cihuatlanpa, symbol: 'circle', name: 'Cihuatlanpa (Poniente)'
+            size: 3.5, color: FRACTAL_RUMBO_COLORS.cihuatlanpa, symbol: 'circle', name: 'Cihuatlanpa (Poniente)'
         },
         mictlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: SELENOIDE_RUMBO_COLORS.mictlanpa, symbol: 'circle', name: 'Mictlanpa (Norte)'
+            size: 3.5, color: FRACTAL_RUMBO_COLORS.mictlanpa, symbol: 'circle', name: 'Mictlanpa (Norte)'
         },
         nemontemi: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: SELENOIDE_RUMBO_COLORS.nemontemi, symbol: 'circle', name: 'Día Nemontemi'
+            size: 3.5, color: FRACTAL_RUMBO_COLORS.nemontemi, symbol: 'circle', name: 'Día Nemontemi'
         },
         inicio_anio: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: SELENOIDE_RUMBO_COLORS.inicio_anio, symbol: 'circle', name: 'Inicio de Año (365 días)'
+            size: 3.5, color: FRACTAL_RUMBO_COLORS.inicio_anio, symbol: 'circle', name: 'Inicio de Año (365 días)'
         }
     };
 
-    selenoideData.trajectory.forEach((t) => {
-        const pt = selenoideData.points[t.n];
+    fractalData.trajectory.forEach((t) => {
+        const pt = fractalData.points[t.n];
         if (!pt) return;
         const container = containers[pt.classKey] || containers.base;
         container.x.push(t.x);
@@ -1248,18 +1248,18 @@ export const buildSelenoideCatContainers = (selenoideData) => {
     return containers;
 };
 
-export const getSelenoideSegments = (maxDay, selenoideData) => {
+export const getFractalSegments = (maxDay, fractalData) => {
     const segments = {
         toro_impar: [],   // Toro 1, 3, 5... (Gris claro)
         toro_par: [],     // Toro 2, 4, 6... (Gris oscuro)
         nemontemi: []     // Nemontemi 5 días (Morado)
     };
 
-    const activeTrajectory = selenoideData.trajectory.slice(0, maxDay);
+    const activeTrajectory = fractalData.trajectory.slice(0, maxDay);
     if (!activeTrajectory || activeTrajectory.length === 0) return segments;
 
     const getPointCategory = (n) => {
-        const pt = selenoideData.points[n];
+        const pt = fractalData.points[n];
         if (!pt) return 'toro_impar';
         if (pt.classKey === 'nemontemi') {
             return 'nemontemi';
@@ -1288,16 +1288,16 @@ export const getSelenoideSegments = (maxDay, selenoideData) => {
 };
 
 /**
- * Precalcula TODOS los segmentos de trayectoria del selenoide de una sola vez
+ * Precalcula TODOS los segmentos de trayectoria del fractal de una sola vez
  * y los almacena en un array indexado por día (1-based).
  * Esto elimina el loop costoso de 18,980 puntos en cada frame de animación.
- * Usar con buildSelenoideSegmentCache(selenoideData) al cargar el módulo.
+ * Usar con buildFractalSegmentCache(fractalData) al cargar el módulo.
  */
-export const buildSelenoideSegmentCache = (selenoideData) => {
-    const totalDays = selenoideData.trajectory.length;
+export const buildFractalSegmentCache = (fractalData) => {
+    const totalDays = fractalData.trajectory.length;
 
     const getPointCategory = (n) => {
-        const pt = selenoideData.points[n];
+        const pt = fractalData.points[n];
         if (!pt) return 'toro_impar';
         if (pt.classKey === 'nemontemi') return 'nemontemi';
         return (pt.toro % 2 !== 0) ? 'toro_impar' : 'toro_par';
@@ -1311,31 +1311,31 @@ export const buildSelenoideSegmentCache = (selenoideData) => {
     // Arrays planos de coordenadas por categoría (índice incremental)
     const flat = {
         toro_impar: { x: [], y: [], z: [] },
-        toro_par:   { x: [], y: [], z: [] },
-        nemontemi:  { x: [], y: [], z: [] }
+        toro_par: { x: [], y: [], z: [] },
+        nemontemi: { x: [], y: [], z: [] }
     };
     // Para cada día, guardamos cuántos puntos hay en cada categoría (incluyendo nulls)
     const counts = new Array(totalDays + 1);
 
-    let prevCat = getPointCategory(selenoideData.trajectory[0].n);
-    flat[prevCat].x.push(selenoideData.trajectory[0].x);
-    flat[prevCat].y.push(selenoideData.trajectory[0].y);
-    flat[prevCat].z.push(selenoideData.trajectory[0].z);
+    let prevCat = getPointCategory(fractalData.trajectory[0].n);
+    flat[prevCat].x.push(fractalData.trajectory[0].x);
+    flat[prevCat].y.push(fractalData.trajectory[0].y);
+    flat[prevCat].z.push(fractalData.trajectory[0].z);
     counts[1] = {
         toro_impar: flat.toro_impar.x.length,
-        toro_par:   flat.toro_par.x.length,
-        nemontemi:  flat.nemontemi.x.length
+        toro_par: flat.toro_par.x.length,
+        nemontemi: flat.nemontemi.x.length
     };
 
     for (let i = 1; i < totalDays; i++) {
-        const t = selenoideData.trajectory[i];
+        const t = fractalData.trajectory[i];
         const cat = getPointCategory(t.n);
 
         if (cat !== prevCat) {
             if (flat[cat].x.length > 0) {
                 flat[cat].x.push(null); flat[cat].y.push(null); flat[cat].z.push(null);
             }
-            const prev = selenoideData.trajectory[i - 1];
+            const prev = fractalData.trajectory[i - 1];
             flat[cat].x.push(prev.x); flat[cat].y.push(prev.y); flat[cat].z.push(prev.z);
             prevCat = cat;
         }
@@ -1343,8 +1343,8 @@ export const buildSelenoideSegmentCache = (selenoideData) => {
 
         counts[i + 1] = {
             toro_impar: flat.toro_impar.x.length,
-            toro_par:   flat.toro_par.x.length,
-            nemontemi:  flat.nemontemi.x.length
+            toro_par: flat.toro_par.x.length,
+            nemontemi: flat.nemontemi.x.length
         };
     }
 
@@ -1354,10 +1354,10 @@ export const buildSelenoideSegmentCache = (selenoideData) => {
 };
 
 /**
- * Obtiene los segmentos del selenoide para el día indicado usando el caché precalculado.
- * Mucho más rápido que getSelenoideSegments para la animación frame a frame.
+ * Obtiene los segmentos del fractal para el día indicado usando el caché precalculado.
+ * Mucho más rápido que getFractalSegments para la animación frame a frame.
  */
-export const getSelenoideSegmentsFromCache = (day, cache) => {
+export const getFractalSegmentsFromCache = (day, cache) => {
     const c = cache.counts[day];
     if (!c) return {
         toro_impar: { x: [], y: [], z: [] },
@@ -1383,63 +1383,149 @@ export const getSelenoideSegmentsFromCache = (day, cache) => {
     };
 };
 
-export const buildSelenoideToroRings = (totalToros = 73, R_macro = 14.0, r_toro = 3.5) => {
-    // Genera la estructura de la Dona de 73 Toros en alambre ultra-liviano (solo ~1,200 puntos)
+export const buildFractalToroRings = (totalToros = 73, R_macro = 24.0, r_toro = 3.0, r_minor = 0.85) => {
+    // Genera una malla 3D translúcida (mesh3d) de los 73 toros en forma de anillos/donas
+    // similar a selenoide.jpg, en una sola traza ligera de WebGL.
     const x = [];
     const y = [];
     const z = [];
-    const numPointsPerAro = 16;
+    const iIdx = [];
+    const jIdx = [];
+    const kIdx = [];
 
-    // Círculo central dorsal de la gran dona
-    for (let i = 0; i <= 64; i++) {
-        const theta = (2 * Math.PI * i) / 64;
-        x.push(R_macro * Math.cos(theta));
-        y.push(R_macro * Math.sin(theta));
-        z.push(0);
-    }
-    x.push(null); y.push(null); z.push(null);
+    const vSteps = 16;
+    const uSteps = 8;
 
-    // 73 aros meridianos que delimitan cada uno de los 73 toros a lo largo de la dona
-    for (let k = 0; k < totalToros; k++) {
-        const phi = (2 * Math.PI * k) / totalToros;
-        for (let i = 0; i <= numPointsPerAro; i++) {
-            const alpha = (2 * Math.PI * i) / numPointsPerAro;
-            const x_loc = r_toro * Math.cos(alpha);
-            const z_loc = r_toro * Math.sin(alpha);
-            x.push((R_macro + x_loc) * Math.cos(phi));
-            y.push((R_macro + x_loc) * Math.sin(phi));
-            z.push(z_loc);
+    for (let t = 0; t < totalToros; t++) {
+        const phi = (2 * Math.PI * t) / totalToros;
+        const cosPhi = Math.cos(phi);
+        const sinPhi = Math.sin(phi);
+        const baseVertex = x.length;
+
+        for (let iv = 0; iv < vSteps; iv++) {
+            const v = (2 * Math.PI * iv) / vSteps;
+            const cosV = Math.cos(v);
+            const sinV = Math.sin(v);
+
+            for (let iu = 0; iu < uSteps; iu++) {
+                const u = (2 * Math.PI * iu) / uSteps;
+                const cosU = Math.cos(u);
+                const sinU = Math.sin(u);
+
+                const rRing = r_toro + r_minor * cosU;
+                const x_loc = rRing * cosV;
+                const z_loc = rRing * sinV;
+                const y_loc = r_minor * sinU;
+
+                x.push((R_macro + x_loc) * cosPhi - y_loc * sinPhi);
+                y.push((R_macro + x_loc) * sinPhi + y_loc * cosPhi);
+                z.push(z_loc);
+
+                const ivNext = (iv + 1) % vSteps;
+                const iuNext = (iu + 1) % uSteps;
+
+                const a = baseVertex + iv * uSteps + iu;
+                const b = baseVertex + ivNext * uSteps + iu;
+                const c = baseVertex + ivNext * uSteps + iuNext;
+                const d = baseVertex + iv * uSteps + iuNext;
+
+                iIdx.push(a, a);
+                jIdx.push(b, c);
+                kIdx.push(c, d);
+            }
         }
-        x.push(null);
-        y.push(null);
-        z.push(null);
     }
 
     return {
-        type: 'scatter3d',
-        mode: 'lines',
-        name: 'División de 73 Toros',
+        type: 'mesh3d',
+        name: 'Silueta de 73 Toros (Anillos)',
         x, y, z,
-        line: { color: 'rgba(148, 163, 184, 0.45)', width: 1.0 },
+        i: iIdx, j: jIdx, k: kIdx,
+        color: '#CBD5E1',
+        opacity: 0.18,
+        flatshading: false,
+        lighting: { ambient: 0.78, diffuse: 0.65, specular: 0.3, roughness: 0.45 },
         hoverinfo: 'skip'
     };
 };
 
-export const buildActiveToroHighlight = (toroNum = 1, R_macro = 14.0, r_toro = 3.5) => {
-    // Aro resaltado del toro activo en la dona (reemplaza la pesada superficie 3D surface)
+export const buildFractalOuterTorus = (R_macro = 24.0, R_tube = 3.85) => {
+    // Superficie translúcida ligera del toro envolvente ("el toro de toros")
+    const uSteps = 24;
+    const vSteps = 48;
+    const x = [];
+    const y = [];
+    const z = [];
+
+    for (let iv = 0; iv <= vSteps; iv++) {
+        const v = (2 * Math.PI * iv) / vSteps;
+        const cosV = Math.cos(v);
+        const sinV = Math.sin(v);
+        const xRow = [];
+        const yRow = [];
+        const zRow = [];
+
+        for (let iu = 0; iu <= uSteps; iu++) {
+            const u = (2 * Math.PI * iu) / uSteps;
+            const r = R_macro + R_tube * Math.cos(u);
+            xRow.push(r * cosV);
+            yRow.push(r * sinV);
+            zRow.push(R_tube * Math.sin(u));
+        }
+        x.push(xRow);
+        y.push(yRow);
+        z.push(zRow);
+    }
+
+    return {
+        type: 'surface',
+        name: 'Silueta Toro de Toros',
+        x, y, z,
+        opacity: 0.08,
+        colorscale: [
+            [0, '#94A3B8'],
+            [0.5, '#F8FAFC'],
+            [1, '#94A3B8']
+        ],
+        showscale: false,
+        lighting: { ambient: 0.85, diffuse: 0.5, specular: 0.2 },
+        hoverinfo: 'skip'
+    };
+};
+
+export const buildActiveToroHighlight = (toroNum = 1, R_macro = 24.0, r_toro = 3.0, r_minor = 0.85) => {
+    // Silueta resaltada en forma de dona del toro activo
     const phi = (2 * Math.PI * (toroNum - 1)) / 73.0;
     const x = [];
     const y = [];
     const z = [];
-    const steps = 32;
+    const vSteps = 24;
+    const uSteps = 12;
 
-    for (let i = 0; i <= steps; i++) {
-        const alpha = (2 * Math.PI * i) / steps;
-        const x_loc = r_toro * Math.cos(alpha);
-        const z_loc = r_toro * Math.sin(alpha);
-        x.push((R_macro + x_loc) * Math.cos(phi));
-        y.push((R_macro + x_loc) * Math.sin(phi));
+    const pushToroPoint = (u, v) => {
+        const x_loc = (r_toro + r_minor * Math.cos(u)) * Math.cos(v);
+        const z_loc = (r_toro + r_minor * Math.cos(u)) * Math.sin(v);
+        const y_loc = r_minor * Math.sin(u);
+        x.push((R_macro + x_loc) * Math.cos(phi) - y_loc * Math.sin(phi));
+        y.push((R_macro + x_loc) * Math.sin(phi) + y_loc * Math.cos(phi));
         z.push(z_loc);
+    };
+
+    // Contornos exterior e interior de la dona activa
+    [0, Math.PI].forEach((u) => {
+        for (let i = 0; i <= vSteps; i++) {
+            pushToroPoint(u, (2 * Math.PI * i) / vSteps);
+        }
+        x.push(null); y.push(null); z.push(null);
+    });
+
+    // 6 aros transversales para resaltar la forma circular de la dona activa
+    for (let s = 0; s < 6; s++) {
+        const v = (2 * Math.PI * s) / 6;
+        for (let i = 0; i <= uSteps; i++) {
+            pushToroPoint((2 * Math.PI * i) / uSteps, v);
+        }
+        x.push(null); y.push(null); z.push(null);
     }
 
     return {
@@ -1447,12 +1533,12 @@ export const buildActiveToroHighlight = (toroNum = 1, R_macro = 14.0, r_toro = 3
         mode: 'lines',
         name: `Toro Actual ${toroNum}`,
         x, y, z,
-        line: { color: '#38BDF8', width: 3.0 },
+        line: { color: '#38BDF8', width: 2.0 },
         hoverinfo: 'skip'
     };
 };
 
-export const getSelenoideSlidersSteps = (totalToros = 73) => {
+export const getFractalSlidersSteps = (totalToros = 73) => {
     return Array.from({ length: totalToros }, (_, i) => ({
         label: `Toro ${i + 1}`,
         method: 'skip'

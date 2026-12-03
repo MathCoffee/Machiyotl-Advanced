@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import { Button, Navbar, Nav } from 'react-bootstrap'
 import { Link, useLocation } from 'react-router-dom'
 import 'bootstrap/dist/css/bootstrap.min.css'
@@ -42,7 +42,7 @@ const Menu = () => {
                   <Link className={`nav-link ${isActive('/toro') ? 'active' : ''}`} to="/toro">TORO{isActive('/toro') && <span className="visually-hidden">(actual)</span>}</Link>
                 </li>
                 <li className="nav-item">
-                  <Link className={`nav-link ${isActive('/selenoide') ? 'active' : ''}`} to="/selenoide">SELENOIDE{isActive('/selenoide') && <span className="visually-hidden">(actual)</span>}</Link>
+                  <Link className={`nav-link ${isActive('/fractal') ? 'active' : ''}`} to="/fractal">FRACTAL{isActive('/fractal') && <span className="visually-hidden">(actual)</span>}</Link>
                 </li>
               </ul>
             </Nav>

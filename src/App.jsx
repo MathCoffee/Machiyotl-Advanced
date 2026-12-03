@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import reactLogo from './assets/react.svg'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
@@ -10,13 +10,13 @@ import Conversor from './components/pages/Conversor'
 import Inverso from './components/pages/Inverso'
 import Tablero from './components/pages/Tablero'
 import Toro from './components/pages/Toro'
-import Selenoide from './components/pages/Selenoide'
+import Fractal from './components/pages/Fractal'
 import Calculadora from './components/pages/Calculadora'
 import { getImagePath } from './components/funtions/funtions'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
 function AppContent() {
   const location = useLocation();
-  const esPaginaToro = location.pathname === '/toro' || location.pathname === '/selenoide';
+  const esPaginaToro = location.pathname === '/toro' || location.pathname === '/fractal';
   const { theme } = useTheme();
   const BarraDecorativa = (
     <div style={{ display: 'flex', width: '100%', margin: 0, padding: '5px 0', backgroundColor: theme === 'dark' ? '#121212' : '#ffffff', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.3s ease' }}>
@@ -33,9 +33,9 @@ function AppContent() {
           <Route path="/conversor" element={<Conversor />} />
           <Route path="/inverso" element={<Inverso />} />
           <Route path="/tablero" element={<Tablero />} />
-          <Route path="/toro" element={null} />
-          <Route path="/selenoide" element={null} />
           <Route path="/calculadora" element={<Calculadora />} />
+          <Route path="/toro" element={null} />
+          <Route path="/fractal" element={null} />
         </Routes>
       </div>
       {location.pathname === '/toro' && (
@@ -43,9 +43,9 @@ function AppContent() {
           <Toro />
         </div>
       )}
-      {location.pathname === '/selenoide' && (
+      {location.pathname === '/fractal' && (
         <div className="layout-toro-container">
-          <Selenoide />
+          <Fractal />
         </div>
       )}
       {esPaginaToro && BarraDecorativa}

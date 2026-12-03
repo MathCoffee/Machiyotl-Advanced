@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTheme } from '../../context/ThemeContext'
 const MenuLat = () => {
@@ -14,7 +14,7 @@ const MenuLat = () => {
         { path: '/tablero', label: 'TABLERO' },
         { path: '/calculadora', label: 'CALCULADORA' },
         { path: '/toro', label: 'TORO' },
-        { path: '/selenoide', label: 'SELENOIDE' }
+        { path: '/fractal', label: 'FRACTAL' }
     ]
     return (
         <>

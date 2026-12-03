@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Machiyotl-Advanced",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "com.machiyotl.advanced",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Machiyotl-Advanced | Calendarios Mesoamericanos y Solenoide 3D",
+        "title": "Machiyotl-Advanced | Calendarios Mesoamericanos, Toro y Fractal 3D",
         "width": 1280,
         "height": 850,
         "resizable": true,
