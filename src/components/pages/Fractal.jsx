@@ -17,8 +17,15 @@ import {
     buildActiveToroHighlight,
     obtenerDiaRitual,
     obtenerDiaRitualCaso,
+    convertirTonalli,
     convertirTonalliMeza,
-    tonalliSimbolos
+    tonalliSimbolos,
+    getFractalPointMeta,
+    buildFractalMezaLabelsMatrix,
+    getNemontemiProgress,
+    getNemontemiFractalDay,
+    buildNemontemiToroSurface,
+    buildNemontemiLabelsPayload
 } from '../funtions/funtions';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
@@ -29,100 +36,6 @@ const Plot = typeof createPlotlyComponent === 'function'
 
 // Precalcular contenedores de puntos
 const catContainers = buildFractalCatContainers(fractalData);
-
-// Dado un día (1..18980) del Fractal, devuelve cuántos días Nemontemi (0..260) se han alcanzado
-const getNemontemiProgress = (day) => {
-    if (!day || day < 1) return 0;
-    const clamped = Math.min(18980, day);
-    const completedYears = Math.floor(clamped / 365);
-    const dayInYear = clamped % 365;
-    if (dayInYear === 0) {
-        return completedYears * 5;
-    }
-    return completedYears * 5 + Math.max(0, dayInYear - 360);
-};
-
-// Dado el índice Nemontemi m (1..260), devuelve el día correspondiente (1..18980) en el Fractal
-const getNemontemiFractalDay = (nemIndex) => {
-    const yearIdx = Math.floor((nemIndex - 1) / 5);
-    const offset = (nemIndex - 1) % 5;
-    return yearIdx * 365 + 361 + offset;
-};
-
-// Silueta ligera del Toro Nemontemi en gris bajo (mismas proporciones R=5, r=1.5 que el Toro normal)
-const buildNemontemiToroSurface = () => {
-    const R_major = 5;
-    const r_minor = 1.5;
-    const steps = 32;
-    const x = [];
-    const y = [];
-    const z = [];
-    for (let i = 0; i < steps; i++) {
-        const v = (2 * Math.PI * i) / (steps - 1);
-        const cosV = Math.cos(v);
-        const sinV = Math.sin(v);
-        const xRow = [];
-        const yRow = [];
-        const zRow = [];
-        for (let j = 0; j < steps; j++) {
-            const u = (2 * Math.PI * j) / (steps - 1);
-            xRow.push((R_major + r_minor * Math.cos(u)) * cosV);
-            yRow.push((R_major + r_minor * Math.cos(u)) * sinV);
-            zRow.push(r_minor * Math.sin(u));
-        }
-        x.push(xRow);
-        y.push(yRow);
-        z.push(zRow);
-    }
-    return {
-        type: 'surface',
-        x, y, z,
-        opacity: 0.14,
-        colorscale: [
-            [0, '#94A3B8'],
-            [0.5, '#CBD5E1'],
-            [1, '#94A3B8']
-        ],
-        showscale: false,
-        lighting: { ambient: 0.85, diffuse: 0.5, specular: 0.15 },
-        hoverinfo: 'skip',
-        name: 'Silueta Toro Nemontemi'
-    };
-};
-
-// Conversión Tonalli Meza por día (1..18980) equivalente a convertirTonalliMeza de funtions.js
-const getMezaTonalliForDay = (day) => {
-    let coincide = false;
-    const k = Math.floor((day - 1) / 365);
-    for (let base = 361; base <= 365; base++) {
-        if (day === base + 365 * k) {
-            coincide = true;
-            break;
-        }
-    }
-    let numeroTonal = 0;
-    let signoTonal = 0;
-    if (coincide) {
-        const i = Math.ceil(day / 365);
-        numeroTonal = ((day - (360 * i)) % 13 + 13) % 13;
-        numeroTonal = numeroTonal <= 0 ? numeroTonal + 13 : numeroTonal;
-        signoTonal = ((day - (360 * i)) % 20 + 20) % 20;
-        signoTonal = signoTonal <= 0 ? signoTonal + 20 : signoTonal;
-    } else {
-        numeroTonal = ((((((day % 13) + 13) % 13) - (5 * k)) % 13) + 13) % 13;
-        numeroTonal = numeroTonal <= 0 ? numeroTonal + 13 : numeroTonal;
-        signoTonal = ((((((day % 20) + 20) % 20) - (5 * k)) % 20) + 20) % 20;
-        signoTonal = signoTonal <= 0 ? signoTonal + 20 : signoTonal;
-    }
-    const symObj = tonalliSimbolos[signoTonal - 1];
-    return {
-        q: numeroTonal % 13,
-        r: signoTonal % 20,
-        numeral: numeroTonal,
-        symName: symObj ? symObj.image.replace('.png', '') : '',
-        symFile: symObj ? symObj.image : ''
-    };
-};
 
 const Fractal = () => {
     const { theme } = useTheme();
@@ -161,10 +74,12 @@ const Fractal = () => {
     const savedSceneViewRef = useRef({ camera: null, aspectratio: null });
     const hasUserInteractedCameraRef = useRef(false);
     const mezaModeRef = useRef(false);
-    const targetMezaOverrideRef = useRef(null);
+    const casoBaseRef = useRef(null);
+    const targetDateOverrideRef = useRef(null);
+    const nemSyncTimerRef = useRef(null);
     const initialCameraConfig = useMemo(() => ({
-        projection: { type: 'orthographic' },
-        eye: { x: 1.25, y: 1.25, z: 1.35 },
+        projection: { type: 'perspective' },
+        eye: { x: 1.45, y: 1.45, z: 1.55 },
         center: { x: 0, y: 0, z: 0 }
     }), []);
 
@@ -178,8 +93,8 @@ const Fractal = () => {
     const nemIsInteractingRef = useRef(false);
     const lastNemontemiCountRef = useRef(0);
     const nemInitialCameraConfig = useMemo(() => ({
-        projection: { type: 'orthographic' },
-        eye: { x: 1.35, y: 1.35, z: 1.25 },
+        projection: { type: 'perspective' },
+        eye: { x: 1.45, y: 1.45, z: 1.35 },
         center: { x: 0, y: 0, z: 0 }
     }), []);
 
@@ -199,7 +114,7 @@ const Fractal = () => {
                 up: { x: liveCam.up.x, y: liveCam.up.y, z: liveCam.up.z },
                 center: { x: liveCam.center.x, y: liveCam.center.y, z: liveCam.center.z },
                 eye: { x: liveCam.eye.x, y: liveCam.eye.y, z: liveCam.eye.z },
-                projection: { type: liveCam.projection?.type || 'orthographic' }
+                projection: { type: liveCam.projection?.type || 'perspective' }
             };
             el.layout.scene.camera = camCopy;
             if (el._fullLayout?.scene) {
@@ -228,14 +143,13 @@ const Fractal = () => {
     };
 
     const getPointMeta = (day, useMeza = mezaModeRef.current) => {
-        const base = fractalData.points[day];
-        if (!base) return null;
-        if (!useMeza) return base;
-        const override = targetMezaOverrideRef.current;
-        if (override && override.day === day) {
-            return { ...base, ...override.meta };
-        }
-        return { ...base, ...getMezaTonalliForDay(day) };
+        return getFractalPointMeta(
+            fractalData,
+            day,
+            useMeza,
+            targetDateOverrideRef.current,
+            useMeza ? null : casoBaseRef.current
+        );
     };
 
     const applyCategoryTraceLabels = (plotDiv, mode, useMeza, includeHover = true) => {
@@ -263,29 +177,13 @@ const Fractal = () => {
             return;
         }
 
-        const textMatrix = [];
-        const hoverMatrix = includeHover ? [] : null;
-        for (let k = 0; k < FRACTAL_TRACE_KEYS.length; k++) {
-            const cat = catContainers[FRACTAL_TRACE_KEYS[k]];
-            const len = cat.n.length;
-            const texts = new Array(len);
-            const hovers = includeHover ? new Array(len) : null;
-            for (let idx = 0; idx < len; idx++) {
-                const n = cat.n[idx];
-                const pt = getPointMeta(n, true);
-                texts[idx] = mode === 'numeros'
-                    ? `(${pt.q},${pt.r})`
-                    : `${pt.numeral}-${pt.symName}`;
-                if (includeHover) {
-                    hovers[idx] =
-                        `Día ${n} · T.${pt.toro}/73 · A.${pt.anio}/52<br>` +
-                        `<b>${pt.numeral} ${pt.symName.toUpperCase()}</b> (${pt.q}, ${pt.r})<br>` +
-                        `${pt.className}`;
-                }
-            }
-            textMatrix.push(texts);
-            if (includeHover) hoverMatrix.push(hovers);
-        }
+        const { textMatrix, hoverMatrix } = buildFractalMezaLabelsMatrix(
+            catContainers,
+            fractalData,
+            mode,
+            targetDateOverrideRef.current,
+            includeHover
+        );
 
         const restyleObj = {
             text: textMatrix,
@@ -297,33 +195,19 @@ const Fractal = () => {
         Plotly.restyle(plotDiv, restyleObj, [2, 3, 4, 5, 6, 7, 8, 9]);
     };
 
-    // Helpers para el gráfico inferior Toro Nemontemi (260 puntos)
-    const buildNemontemiLabelsPayload = (mode, useMeza) => {
-        const len = toroData.trajectory.length; // 260
-        const texts = new Array(len);
-        const hovers = new Array(len);
-        for (let idx = 0; idx < len; idx++) {
-            const nemIndex = idx + 1;
-            const fractalDay = getNemontemiFractalDay(nemIndex);
-            const pt = getPointMeta(fractalDay, useMeza);
-            texts[idx] = mode === 'numeros'
-                ? `(${pt.q},${pt.r})`
-                : `${pt.numeral}-${pt.symName}`;
-            hovers[idx] =
-                `Nemontemi ${nemIndex}/260 · Día Fractal ${fractalDay}<br>` +
-                `<b>${pt.numeral} ${pt.symName.toUpperCase()}</b> (${pt.q}, ${pt.r})<br>` +
-                `${pt.className}`;
-        }
-        return { texts, hovers };
-    };
-
     const updateNemontemiTraceLabels = (mode, useMeza) => {
         const nemDiv = nemPlotRef.current?.el;
         if (!nemDiv) return;
         if (nemHasInteractedCameraRef.current && !nemIsInteractingRef.current) {
             syncSceneViewToLayout(nemDiv, nemSavedViewRef);
         }
-        const { texts, hovers } = buildNemontemiLabelsPayload(mode, useMeza);
+        const { texts, hovers } = buildNemontemiLabelsPayload(
+            toroData,
+            fractalData,
+            mode,
+            useMeza,
+            targetDateOverrideRef.current
+        );
         Plotly.restyle(nemDiv, {
             text: [texts],
             hovertext: [hovers]
@@ -402,8 +286,8 @@ const Fractal = () => {
             aspectmode: 'data',
             uirevision: 'fractal-view',
             camera: {
-                projection: { type: 'orthographic' },
-                eye: { x: 1.25, y: 1.25, z: 1.35 },
+                projection: { type: 'perspective' },
+                eye: { x: 1.45, y: 1.45, z: 1.55 },
                 center: { x: 0, y: 0, z: 0 }
             }
         },
@@ -496,7 +380,9 @@ const Fractal = () => {
             targetStopDayRef.current = null;
             animStepSizeRef.current = 1;
             mezaModeRef.current = false;
-            targetMezaOverrideRef.current = null;
+            casoBaseRef.current = null;
+            targetDateOverrideRef.current = null;
+            clearTimeout(nemSyncTimerRef.current);
             savedSceneViewRef.current = { camera: null, aspectratio: null };
             hasUserInteractedCameraRef.current = false;
             nemSavedViewRef.current = { camera: null, aspectratio: null };
@@ -600,19 +486,7 @@ const Fractal = () => {
             syncSceneViewToLayout(plotDiv);
         }
 
-        // Si cambió de toro, actualizar la silueta destacada del toro activo (Traza 1)
-        if (ptMeta.toro !== lastToroRef.current) {
-            const newAro = buildActiveToroHighlight(ptMeta.toro, 24.0, 3.0, 0.85);
-            Plotly.restyle(plotDiv, {
-                x: [newAro.x],
-                y: [newAro.y],
-                z: [newAro.z],
-                name: [`Toro Actual ${ptMeta.toro}`]
-            }, [1]);
-            lastToroRef.current = ptMeta.toro;
-        }
-
-        // Actualizar segmentos de trayectoria (10: impar gris claro, 11: par gris oscuro, 12: nemontemi morado) y Generador Activo (13)
+        // Actualizar segmentos de trayectoria (10: impar, 11: par, 12: nemontemi) y Generador Activo (13)
         Plotly.restyle(plotDiv, {
             x: [segX_impar, segX_par, segX_nemon, [currentPt.x]],
             y: [segY_impar, segY_par, segY_nemon, [currentPt.y]],
@@ -634,8 +508,15 @@ const Fractal = () => {
             setCurrentDay(targetDay);
         }
 
-        // Sincronizar avance de los Nemontemi en el Toro Nemontemi inferior
-        updateNemontemiToroProgress(targetDay);
+        // Sincronizar avance de los Nemontemi en el Toro Nemontemi inferior sin frenar los frames de animación
+        if (isAnimatingRef.current) {
+            clearTimeout(nemSyncTimerRef.current);
+            nemSyncTimerRef.current = setTimeout(() => {
+                updateNemontemiToroProgress(targetDay);
+            }, 0);
+        } else {
+            updateNemontemiToroProgress(targetDay);
+        }
     };
 
     const runFrameStep = (timestamp) => {
@@ -697,12 +578,7 @@ const Fractal = () => {
     };
 
     const handlePlay = () => {
-        if (mezaModeRef.current) {
-            mezaModeRef.current = false;
-            targetMezaOverrideRef.current = null;
-            applyCategoryTraceLabels(plotRef.current?.el, representationRef.current, false, true);
-            updateNemontemiTraceLabels(representationRef.current, false);
-        }
+        // Si ya se posicionó con Ver Meza o Ver Caso, continuar desde ese punto conservando esa correspondencia
         startAnimation(false);
     };
 
@@ -719,9 +595,12 @@ const Fractal = () => {
         targetStopDayRef.current = null;
         animStepSizeRef.current = 1;
         setFechaResultado(null);
-        if (mezaModeRef.current) {
+        const hadOverride = targetDateOverrideRef.current !== null || casoBaseRef.current !== null;
+        targetDateOverrideRef.current = null;
+        casoBaseRef.current = null;
+        if (mezaModeRef.current || hadOverride) {
             mezaModeRef.current = false;
-            targetMezaOverrideRef.current = null;
+            clearTimeout(nemSyncTimerRef.current);
             applyCategoryTraceLabels(plotRef.current?.el, representationRef.current, false, true);
             updateNemontemiTraceLabels(representationRef.current, false);
         }
@@ -733,6 +612,9 @@ const Fractal = () => {
     const handleVerFecha = (tipo) => {
         if (!fechaInput) return;
         handlePause();
+        clearTimeout(nemSyncTimerRef.current);
+        targetStopDayRef.current = null;
+        animStepSizeRef.current = 1;
 
         const isMeza = tipo === 'meza';
         const res = isMeza
@@ -751,7 +633,7 @@ const Fractal = () => {
             const tonalliMeza = convertirTonalliMeza(fechaInput, horaInput);
             const numVal = parseInt(tonalliMeza?.numeroT?.español, 10);
             const symIdx = tonalliSimbolos.findIndex((s) => s.image === tonalliMeza?.signoT?.image);
-            targetMezaOverrideRef.current = (!isNaN(numVal) && symIdx !== -1)
+            targetDateOverrideRef.current = (!isNaN(numVal) && symIdx !== -1)
                 ? {
                     day: targetDay,
                     meta: {
@@ -763,13 +645,33 @@ const Fractal = () => {
                     }
                 }
                 : null;
+            casoBaseRef.current = null;
             mezaModeRef.current = true;
             if (!wasMeza) {
                 applyCategoryTraceLabels(plotDiv, representationRef.current, true, true);
                 updateNemontemiTraceLabels(representationRef.current, true);
             }
         } else {
-            targetMezaOverrideRef.current = null;
+            const timeCaso = horaInput ? horaInput : '12:00';
+            const dateObj = new Date(`${fechaInput}T${timeCaso}`);
+            const tonalliCaso = !isNaN(dateObj.getTime()) ? convertirTonalli(dateObj) : null;
+            const numVal = parseInt(tonalliCaso?.numero?.español, 10);
+            const symIdx = tonalliSimbolos.findIndex((s) => s.image === tonalliCaso?.simbolo?.image);
+            targetDateOverrideRef.current = (!isNaN(numVal) && symIdx !== -1)
+                ? {
+                    day: targetDay,
+                    meta: {
+                        q: numVal % 13,
+                        r: (symIdx + 1) % 20,
+                        numeral: numVal,
+                        symName: tonalliSimbolos[symIdx].image.replace('.png', ''),
+                        symFile: tonalliSimbolos[symIdx].image
+                    }
+                }
+                : null;
+            casoBaseRef.current = (!isNaN(numVal) && symIdx !== -1)
+                ? { baseDay: targetDay, numeral0: numVal, symIdx0: symIdx }
+                : null;
             mezaModeRef.current = false;
             if (wasMeza) {
                 applyCategoryTraceLabels(plotDiv, representationRef.current, false, true);
@@ -783,19 +685,10 @@ const Fractal = () => {
             day: targetDay
         });
 
-        currentDayRef.current = 1;
-        applyDayUpdate(1);
-        updateSidebar(1);
-
-        if (targetDay <= 1) {
-            targetStopDayRef.current = null;
-            animStepSizeRef.current = 1;
-            return;
-        }
-
-        targetStopDayRef.current = targetDay;
-        animStepSizeRef.current = 1;
-        startAnimation(true);
+        // Mostrar directamente la trayectoria completa desde el día 1 hasta targetDay (Fractal + Toro Nemontemi)
+        currentDayRef.current = targetDay;
+        applyDayUpdate(targetDay);
+        updateSidebar(targetDay);
     };
 
     const handleGoToDay = (dayNum) => {
@@ -1041,20 +934,20 @@ const Fractal = () => {
     const plotData = useMemo(() => {
         const trailTraces = [
             {
-                type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 1,3,5.. (Gris Claro)',
+                type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 1,3,5.. (#1F5EBF)',
                 hoverinfo: 'skip', opacity: 1.0,
                 x: initialSegments.toro_impar.x,
                 y: initialSegments.toro_impar.y,
                 z: initialSegments.toro_impar.z,
-                line: { color: isDark ? '#CBD5E1' : '#94A3B8', width: 1.8 }
+                line: { color: '#1F5EBF', width: 1.8 }
             },
             {
-                type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 2,4,6.. (Gris Oscuro)',
+                type: 'scatter3d', mode: 'lines', name: 'Trayectoria Toros 2,4,6.. (#102875)',
                 hoverinfo: 'skip', opacity: 1.0,
                 x: initialSegments.toro_par.x,
                 y: initialSegments.toro_par.y,
                 z: initialSegments.toro_par.z,
-                line: { color: isDark ? '#475569' : '#1E293B', width: 1.8 }
+                line: { color: '#102875', width: 1.8 }
             },
             {
                 type: 'scatter3d', mode: 'lines', name: 'Trayectoria Nemontemi (Morado)',
@@ -1243,8 +1136,8 @@ const Fractal = () => {
             aspectmode: 'data',
             uirevision: 'nemontemi-toro-view',
             camera: {
-                projection: { type: 'orthographic' },
-                eye: { x: 1.35, y: 1.35, z: 1.25 },
+                projection: { type: 'perspective' },
+                eye: { x: 1.45, y: 1.45, z: 1.35 },
                 center: { x: 0, y: 0, z: 0 }
             }
         },
@@ -1259,7 +1152,13 @@ const Fractal = () => {
 
     const nemPlotData = useMemo(() => {
         const surface = buildNemontemiToroSurface();
-        const { texts, hovers } = buildNemontemiLabelsPayload(currentRepresentation, false);
+        const { texts, hovers } = buildNemontemiLabelsPayload(
+            toroData,
+            fractalData,
+            currentRepresentation,
+            false,
+            null
+        );
         const ptsX = toroData.trajectory.map((p) => p.x);
         const ptsY = toroData.trajectory.map((p) => p.y);
         const ptsZ = toroData.trajectory.map((p) => p.z);
@@ -2323,10 +2222,10 @@ const Fractal = () => {
                         <span style={{ width: '12px', height: '1.5px', backgroundColor: 'rgba(148, 163, 184, 0.65)' }}></span> Div. Toros
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '12px', height: '2px', backgroundColor: isDark ? '#CBD5E1' : '#94A3B8' }}></span> Toros 1,3,5.. (Gris Claro)
+                        <span style={{ width: '12px', height: '2px', backgroundColor: '#1F5EBF' }}></span> Toros 1,3,5..
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '12px', height: '2px', backgroundColor: isDark ? '#475569' : '#1E293B' }}></span> Toros 2,4,6.. (Gris Oscuro)
+                        <span style={{ width: '12px', height: '2px', backgroundColor: '#102875' }}></span> Toros 2,4,6..
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
                         <span style={{ width: '12px', height: '2.5px', backgroundColor: '#9333EA' }}></span> Recorrido Nemontemi
