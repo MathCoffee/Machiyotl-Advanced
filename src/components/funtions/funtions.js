@@ -1,4 +1,4 @@
-﻿const images = import.meta.glob('../images/*.png', { eager: true, import: 'default' });
+const images = import.meta.glob('../images/*.png', { eager: true, import: 'default' });
 export const getImagePath = (imageName) => {
     const path = `../images/${imageName}`;
     return images[path] || '';
@@ -1192,39 +1192,39 @@ export const FRACTAL_TRACE_KEYS = [
 ];
 
 export const buildFractalCatContainers = (fractalData) => {
-    // Puntos calibrados a tamaño uniforme de trecena (3.5px) y forma circular
+    // Puntos calibrados a tamaño compacto (2.0px) y forma circular
     const containers = {
         base: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: '#94A3B8', symbol: 'circle', name: 'Día Regular'
+            size: 1.8, color: '#94A3B8', symbol: 'circle', name: 'Día Regular'
         },
         familia_q_1: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: '#00CEC9', symbol: 'diamond', name: 'Inicio Veintena'
+            size: 2.0, color: '#00CEC9', symbol: 'diamond', name: 'Inicio Veintena'
         },
         tlahuiztlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: FRACTAL_RUMBO_COLORS.tlahuiztlanpa, symbol: 'circle', name: 'Tlahuiztlanpa (Oriente)'
+            size: 2.0, color: FRACTAL_RUMBO_COLORS.tlahuiztlanpa, symbol: 'circle', name: 'Tlahuiztlanpa (Oriente)'
         },
         huitztlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: FRACTAL_RUMBO_COLORS.huitztlanpa, symbol: 'circle', name: 'Huitztlanpa (Sur)'
+            size: 2.0, color: FRACTAL_RUMBO_COLORS.huitztlanpa, symbol: 'circle', name: 'Huitztlanpa (Sur)'
         },
         cihuatlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: FRACTAL_RUMBO_COLORS.cihuatlanpa, symbol: 'circle', name: 'Cihuatlanpa (Poniente)'
+            size: 2.0, color: FRACTAL_RUMBO_COLORS.cihuatlanpa, symbol: 'circle', name: 'Cihuatlanpa (Poniente)'
         },
         mictlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: FRACTAL_RUMBO_COLORS.mictlanpa, symbol: 'circle', name: 'Mictlanpa (Norte)'
+            size: 2.0, color: FRACTAL_RUMBO_COLORS.mictlanpa, symbol: 'circle', name: 'Mictlanpa (Norte)'
         },
         nemontemi: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: FRACTAL_RUMBO_COLORS.nemontemi, symbol: 'circle', name: 'Día Nemontemi'
+            size: 2.0, color: FRACTAL_RUMBO_COLORS.nemontemi, symbol: 'circle', name: 'Día Nemontemi'
         },
         inicio_anio: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 3.5, color: FRACTAL_RUMBO_COLORS.inicio_anio, symbol: 'circle', name: 'Inicio de Año (365 días)'
+            size: 2.0, color: FRACTAL_RUMBO_COLORS.inicio_anio, symbol: 'circle', name: 'Inicio de Año (365 días)'
         }
     };
 
@@ -1494,47 +1494,14 @@ export const buildFractalOuterTorus = (R_macro = 24.0, R_tube = 3.85) => {
 };
 
 export const buildActiveToroHighlight = (toroNum = 1, R_macro = 24.0, r_toro = 3.0, r_minor = 0.85) => {
-    // Silueta resaltada en forma de dona del toro activo
-    const phi = (2 * Math.PI * (toroNum - 1)) / 73.0;
-    const x = [];
-    const y = [];
-    const z = [];
-    const vSteps = 24;
-    const uSteps = 12;
-
-    const pushToroPoint = (u, v) => {
-        const x_loc = (r_toro + r_minor * Math.cos(u)) * Math.cos(v);
-        const z_loc = (r_toro + r_minor * Math.cos(u)) * Math.sin(v);
-        const y_loc = r_minor * Math.sin(u);
-        x.push((R_macro + x_loc) * Math.cos(phi) - y_loc * Math.sin(phi));
-        y.push((R_macro + x_loc) * Math.sin(phi) + y_loc * Math.cos(phi));
-        z.push(z_loc);
-    };
-
-    // Contornos exterior e interior de la dona activa
-    [0, Math.PI].forEach((u) => {
-        for (let i = 0; i <= vSteps; i++) {
-            pushToroPoint(u, (2 * Math.PI * i) / vSteps);
-        }
-        x.push(null); y.push(null); z.push(null);
-    });
-
-    // 6 aros transversales para resaltar la forma circular de la dona activa
-    for (let s = 0; s < 6; s++) {
-        const v = (2 * Math.PI * s) / 6;
-        for (let i = 0; i <= uSteps; i++) {
-            pushToroPoint((2 * Math.PI * i) / uSteps, v);
-        }
-        x.push(null); y.push(null); z.push(null);
-    }
-
     return {
         type: 'scatter3d',
         mode: 'lines',
         name: `Toro Actual ${toroNum}`,
-        x, y, z,
+        x: [], y: [], z: [],
         line: { color: '#38BDF8', width: 2.0 },
-        hoverinfo: 'skip'
+        hoverinfo: 'skip',
+        visible: false
     };
 };
 
@@ -1544,4 +1511,174 @@ export const getFractalSlidersSteps = (totalToros = 73) => {
         method: 'skip'
     }));
 };
+
+// Conversión Tonalli Meza por día (1..18980) equivalente a convertirTonalliMeza
+export const getMezaTonalliForDay = (day) => {
+    let coincide = false;
+    const k = Math.floor((day - 1) / 365);
+    for (let base = 361; base <= 365; base++) {
+        if (day === base + 365 * k) {
+            coincide = true;
+            break;
+        }
+    }
+    let numeroTonal = 0;
+    let signoTonal = 0;
+    if (coincide) {
+        const i = Math.ceil(day / 365);
+        numeroTonal = ((day - (360 * i)) % 13 + 13) % 13;
+        numeroTonal = numeroTonal <= 0 ? numeroTonal + 13 : numeroTonal;
+        signoTonal = ((day - (360 * i)) % 20 + 20) % 20;
+        signoTonal = signoTonal <= 0 ? signoTonal + 20 : signoTonal;
+    } else {
+        numeroTonal = ((((((day % 13) + 13) % 13) - (5 * k)) % 13) + 13) % 13;
+        numeroTonal = numeroTonal <= 0 ? numeroTonal + 13 : numeroTonal;
+        signoTonal = ((((((day % 20) + 20) % 20) - (5 * k)) % 20) + 20) % 20;
+        signoTonal = signoTonal <= 0 ? signoTonal + 20 : signoTonal;
+    }
+    const symObj = tonalliSimbolos[signoTonal - 1];
+    return {
+        q: numeroTonal % 13,
+        r: signoTonal % 20,
+        numeral: numeroTonal,
+        symName: symObj ? symObj.image.replace('.png', '') : '',
+        symFile: symObj ? symObj.image : ''
+    };
+};
+
+export const getCasoTonalliOffset = (day, casoBase) => {
+    const delta = day - casoBase.baseDay;
+    const numeral = (((casoBase.numeral0 - 1 + delta) % 13) + 13) % 13 + 1;
+    const symIdx = (((casoBase.symIdx0 + delta) % 20) + 20) % 20;
+    const symObj = tonalliSimbolos[symIdx];
+    return {
+        q: numeral % 13,
+        r: (symIdx + 1) % 20,
+        numeral,
+        symName: symObj ? symObj.image.replace('.png', '') : '',
+        symFile: symObj ? symObj.image : ''
+    };
+};
+
+export const getFractalPointMeta = (fractalData, day, useMeza = false, targetOverride = null, casoBase = null) => {
+    const base = fractalData.points[day];
+    if (!base) return null;
+    if (targetOverride && targetOverride.day === day) {
+        return { ...base, ...targetOverride.meta };
+    }
+    if (useMeza) {
+        return { ...base, ...getMezaTonalliForDay(day) };
+    }
+    if (casoBase) {
+        return { ...base, ...getCasoTonalliOffset(day, casoBase) };
+    }
+    return base;
+};
+
+export const buildFractalMezaLabelsMatrix = (catContainers, fractalData, mode, targetOverride = null, includeHover = true) => {
+    const textMatrix = [];
+    const hoverMatrix = includeHover ? [] : null;
+    for (let k = 0; k < FRACTAL_TRACE_KEYS.length; k++) {
+        const cat = catContainers[FRACTAL_TRACE_KEYS[k]];
+        const len = cat.n.length;
+        const texts = new Array(len);
+        const hovers = includeHover ? new Array(len) : null;
+        for (let idx = 0; idx < len; idx++) {
+            const n = cat.n[idx];
+            const pt = getFractalPointMeta(fractalData, n, true, targetOverride);
+            texts[idx] = mode === 'numeros'
+                ? `(${pt.q},${pt.r})`
+                : `${pt.numeral}-${pt.symName}`;
+            if (includeHover) {
+                hovers[idx] =
+                    `Día ${n} · T.${pt.toro}/73 · A.${pt.anio}/52<br>` +
+                    `<b>${pt.numeral} ${pt.symName.toUpperCase()}</b> (${pt.q}, ${pt.r})<br>` +
+                    `${pt.className}`;
+            }
+        }
+        textMatrix.push(texts);
+        if (includeHover) hoverMatrix.push(hovers);
+    }
+    return { textMatrix, hoverMatrix };
+};
+
+// Dado un día (1..18980) del Fractal, devuelve cuántos días Nemontemi (0..260) se han alcanzado
+export const getNemontemiProgress = (day) => {
+    if (!day || day < 1) return 0;
+    const clamped = Math.min(18980, day);
+    const completedYears = Math.floor(clamped / 365);
+    const dayInYear = clamped % 365;
+    if (dayInYear === 0) {
+        return completedYears * 5;
+    }
+    return completedYears * 5 + Math.max(0, dayInYear - 360);
+};
+
+// Dado el índice Nemontemi m (1..260), devuelve el día correspondiente (1..18980) en el Fractal
+export const getNemontemiFractalDay = (nemIndex) => {
+    const yearIdx = Math.floor((nemIndex - 1) / 5);
+    const offset = (nemIndex - 1) % 5;
+    return yearIdx * 365 + 361 + offset;
+};
+
+// Silueta ligera del Toro Nemontemi en gris bajo (mismas proporciones R=5, r=1.5 que el Toro normal)
+export const buildNemontemiToroSurface = () => {
+    const R_major = 5;
+    const r_minor = 1.5;
+    const steps = 32;
+    const x = [];
+    const y = [];
+    const z = [];
+    for (let i = 0; i < steps; i++) {
+        const v = (2 * Math.PI * i) / (steps - 1);
+        const cosV = Math.cos(v);
+        const sinV = Math.sin(v);
+        const xRow = [];
+        const yRow = [];
+        const zRow = [];
+        for (let j = 0; j < steps; j++) {
+            const u = (2 * Math.PI * j) / (steps - 1);
+            xRow.push((R_major + r_minor * Math.cos(u)) * cosV);
+            yRow.push((R_major + r_minor * Math.cos(u)) * sinV);
+            zRow.push(r_minor * Math.sin(u));
+        }
+        x.push(xRow);
+        y.push(yRow);
+        z.push(zRow);
+    }
+    return {
+        type: 'surface',
+        x, y, z,
+        opacity: 0.14,
+        colorscale: [
+            [0, '#94A3B8'],
+            [0.5, '#CBD5E1'],
+            [1, '#94A3B8']
+        ],
+        showscale: false,
+        lighting: { ambient: 0.85, diffuse: 0.5, specular: 0.15 },
+        hoverinfo: 'skip',
+        name: 'Silueta Toro Nemontemi'
+    };
+};
+
+export const buildNemontemiLabelsPayload = (toroData, fractalData, mode, useMeza = false, targetOverride = null) => {
+    const len = toroData.trajectory.length;
+    const texts = new Array(len);
+    const hovers = new Array(len);
+    for (let idx = 0; idx < len; idx++) {
+        const nemIndex = idx + 1;
+        const fractalDay = getNemontemiFractalDay(nemIndex);
+        const pt = getFractalPointMeta(fractalData, fractalDay, useMeza, targetOverride);
+        texts[idx] = mode === 'numeros'
+            ? `(${pt.q},${pt.r})`
+            : `${pt.numeral}-${pt.symName}`;
+        hovers[idx] =
+            `Nemontemi ${nemIndex}/260 · Día Fractal ${fractalDay}<br>` +
+            `<b>${pt.numeral} ${pt.symName.toUpperCase()}</b> (${pt.q}, ${pt.r})<br>` +
+            `${pt.className}`;
+    }
+    return { texts, hovers };
+};
+
 
