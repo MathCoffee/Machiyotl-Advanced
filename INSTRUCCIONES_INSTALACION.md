@@ -12,9 +12,9 @@ Puedes descargar el instalador oficial más reciente directamente desde GitHub R
 [https://github.com/MathCoffee/Machiyotl-Advanced/releases/latest](https://github.com/MathCoffee/Machiyotl-Advanced/releases/latest)
 
 * **Para usuarios de Mac con Apple Silicon (M1, M2, M3, M4)**:  
-  Descarga el archivo [Machiyotl-Advanced_1.1.0_aarch64.dmg](https://github.com/MathCoffee/Machiyotl-Advanced/releases/download/v1.1.0/Machiyotl-Advanced_1.1.0_aarch64.dmg).
+  Descarga el archivo [Machiyotl-Advanced_1.2.0_aarch64.dmg](https://github.com/MathCoffee/Machiyotl-Advanced/releases/download/v1.2.0/Machiyotl-Advanced_1.2.0_aarch64.dmg).
 * **Para usuarios de Mac con procesador Intel (Core i3, i5, i7, i9 — macOS Sequoia, Sonoma, Ventura)**:  
-  Descarga el archivo [Machiyotl-Advanced_1.1.0_x64.dmg](https://github.com/MathCoffee/Machiyotl-Advanced/releases/download/v1.1.0/Machiyotl-Advanced_1.1.0_x64.dmg).
+  Descarga el archivo [Machiyotl-Advanced_1.2.0_x64.dmg](https://github.com/MathCoffee/Machiyotl-Advanced/releases/download/v1.2.0/Machiyotl-Advanced_1.2.0_x64.dmg).
 * **Para usuarios de Windows (PC)**:  
   *(Disponible mediante compilación automatizada en GitHub Actions)*. El instalador `.exe` (Setup) o `.msi` se genera al ejecutar el flujo de compilación para Windows.
 

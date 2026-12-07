@@ -1,7 +1,7 @@
 {
   "name": "machiyotl-advanced",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "generate-data": "python3 src/components/python/toro_animacion_3d_v3.6.py && python3 src/components/python/fractal_animacion_3d.py",
