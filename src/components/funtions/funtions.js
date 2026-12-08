@@ -1,4 +1,4 @@
-const images = import.meta.glob('../images/*.png', { eager: true, import: 'default' });
+﻿const images = import.meta.glob('../images/*.png', { eager: true, import: 'default' });
 export const getImagePath = (imageName) => {
     const path = `../images/${imageName}`;
     return images[path] || '';
@@ -32,19 +32,19 @@ export const xihuitlSimbolos = [
     { español: "Conejo", nahuatl: "Tochtli", nusavi: "Sayu", image: "conejo.png" }
 ]
 export const numerosNombres = [
-    { español: "1", nahuatl: "Ce", nusavi: "Ca, co", image: "1.png" },
+    { español: "1", nahuatl: "Se", nusavi: "Ca, co", image: "1.png" },
     { español: "2", nahuatl: "Ome", nusavi: "Ca, co", image: "2.png" },
-    { español: "3", nahuatl: "Yei", nusavi: "Co", image: "3.png" },
-    { español: "4", nahuatl: "Nahui", nusavi: "Qui", image: "4.png" },
-    { español: "5", nahuatl: "Macuilli", nusavi: "Q, qhu", image: "5.png" },
-    { español: "6", nahuatl: "Chicuace", nusavi: "Ñu", image: "6.png" },
-    { español: "7", nahuatl: "Chicome", nusavi: "Sa", image: "7.png" },
-    { español: "8", nahuatl: "Chicueyi", nusavi: "Na", image: "8.png" },
-    { español: "9", nahuatl: "Chicnahui", nusavi: "Q, qhu", image: "9.png" },
-    { español: "10", nahuatl: "Matlacti", nusavi: "Si", image: "10.png" },
-    { español: "11", nahuatl: "Matlacti ihuan ce", nusavi: "Si, sii", image: "11.png" },
-    { español: "12", nahuatl: "Matlacti ihuan ome", nusavi: "Ca", image: "12.png" },
-    { español: "13", nahuatl: "Matlacti ihuan yei", nusavi: "Si", image: "13.png" }]
+    { español: "3", nahuatl: "Yeyi", nusavi: "Co", image: "3.png" },
+    { español: "4", nahuatl: "Nawi", nusavi: "Qui", image: "4.png" },
+    { español: "5", nahuatl: "Makwilli", nusavi: "Q, qhu", image: "5.png" },
+    { español: "6", nahuatl: "Chikwase", nusavi: "Ñu", image: "6.png" },
+    { español: "7", nahuatl: "Chikome", nusavi: "Sa", image: "7.png" },
+    { español: "8", nahuatl: "Chikweyi", nusavi: "Na", image: "8.png" },
+    { español: "9", nahuatl: "Chiknawi", nusavi: "Q, qhu", image: "9.png" },
+    { español: "10", nahuatl: "Majtlaktli", nusavi: "Si", image: "10.png" },
+    { español: "11", nahuatl: "Majtlaktli wan se", nusavi: "Si, sii", image: "11.png" },
+    { español: "12", nahuatl: "Majtlaktli wan ome", nusavi: "Ca", image: "12.png" },
+    { español: "13", nahuatl: "Majtlaktli wan yeyi", nusavi: "Si", image: "13.png" }]
 export const cempohuallapohualli = [
     { nahuatl: "Atlacahualo" },
     { nahuatl: "Tlacaxipehualiztli" },
