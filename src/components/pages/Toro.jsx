@@ -516,6 +516,7 @@ const Toro = () => {
                         responsive: true,
                         displayModeBar: true,
                         displaylogo: false,
+                        plotGlPixelRatio: 1,
                         modeBarButtonsToAdd: ['orbitRotation', 'turntableRotation', 'pan3d', 'zoom3d', 'resetCameraDefault']
                     }}
                     style={{ width: '100%', height: '100%' }}

@@ -1726,4 +1726,80 @@ export const buildNemontemiLabelsPayload = (toroData, fractalData, mode, useMeza
     return { texts, hovers };
 };
 
+export const syncPlotlySceneView = (el, viewRef) => {
+    const sceneObj = el?._fullLayout?.scene?._scene;
+    if (!sceneObj) return null;
+
+    if (sceneObj.camera?.view?.lastT && sceneObj.camera?.view?.flush) {
+        sceneObj.camera.view.flush(sceneObj.camera.view.lastT());
+    }
+
+    const liveCam = sceneObj.getCamera?.();
+    const liveAsp = sceneObj.glplot?.getAspectratio?.();
+
+    if (liveCam && el.layout?.scene) {
+        const camCopy = {
+            up: { x: liveCam.up.x, y: liveCam.up.y, z: liveCam.up.z },
+            center: { x: liveCam.center.x, y: liveCam.center.y, z: liveCam.center.z },
+            eye: { x: liveCam.eye.x, y: liveCam.eye.y, z: liveCam.eye.z },
+            projection: { type: liveCam.projection?.type || 'perspective' }
+        };
+        el.layout.scene.camera = camCopy;
+        if (el._fullLayout?.scene) {
+            el._fullLayout.scene.camera = {
+                up: { ...camCopy.up },
+                center: { ...camCopy.center },
+                eye: { ...camCopy.eye },
+                projection: { ...camCopy.projection }
+            };
+        }
+        viewRef.current.camera = camCopy;
+    }
+
+    if (liveAsp && el.layout?.scene) {
+        const aspCopy = { x: liveAsp.x, y: liveAsp.y, z: liveAsp.z };
+        el.layout.scene.aspectmode = 'manual';
+        el.layout.scene.aspectratio = aspCopy;
+        if (el._fullLayout?.scene) {
+            el._fullLayout.scene.aspectmode = 'manual';
+            el._fullLayout.scene.aspectratio = { ...aspCopy };
+        }
+        viewRef.current.aspectratio = aspCopy;
+    }
+
+    return viewRef.current;
+};
+
+export const getFractalBadgeStyle = (meta, isDark) => {
+    if (!meta) return { bg: '#E2E8F0', color: '#0F172A' };
+    if (meta.classKey === 'nemontemi') {
+        return { bg: FRACTAL_RUMBO_COLORS.nemontemi, color: '#FFFFFF' };
+    }
+    if (meta.classKey === 'inicio_anio') {
+        return { bg: FRACTAL_RUMBO_COLORS.inicio_anio, color: '#FFFFFF' };
+    }
+    if (meta.classKey === 'familia_q_1') {
+        return { bg: '#00CEC9', color: '#0F172A' };
+    }
+    if (FRACTAL_RUMBO_COLORS[meta.classKey]) {
+        return { bg: FRACTAL_RUMBO_COLORS[meta.classKey], color: '#0F172A' };
+    }
+    return { bg: isDark ? '#334155' : '#CBD5E1', color: isDark ? '#F8FAFC' : '#334155' };
+};
+
+export const buildFractalTargetOverride = (day, numVal, symIdx) => {
+    if (isNaN(numVal) || symIdx === -1) return null;
+    const symFile = tonalliSimbolos[symIdx].image;
+    return {
+        day,
+        meta: {
+            q: numVal % 13,
+            r: (symIdx + 1) % 20,
+            numeral: numVal,
+            symName: symFile.replace('.png', ''),
+            symFile
+        }
+    };
+};
+
 

@@ -25,7 +25,10 @@ import {
     getNemontemiProgress,
     getNemontemiFractalDay,
     buildNemontemiToroSurface,
-    buildNemontemiLabelsPayload
+    buildNemontemiLabelsPayload,
+    syncPlotlySceneView,
+    getFractalBadgeStyle,
+    buildFractalTargetOverride
 } from '../funtions/funtions';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
@@ -99,49 +102,7 @@ const Fractal = () => {
         center: { x: 0, y: 0, z: 0 }
     }), []);
 
-    const syncSceneViewToLayout = (el, viewRef = savedSceneViewRef) => {
-        const sceneObj = el?._fullLayout?.scene?._scene;
-        if (!sceneObj) return null;
-
-        if (sceneObj.camera?.view?.lastT && sceneObj.camera?.view?.flush) {
-            sceneObj.camera.view.flush(sceneObj.camera.view.lastT());
-        }
-
-        const liveCam = sceneObj.getCamera?.();
-        const liveAsp = sceneObj.glplot?.getAspectratio?.();
-
-        if (liveCam && el.layout?.scene) {
-            const camCopy = {
-                up: { x: liveCam.up.x, y: liveCam.up.y, z: liveCam.up.z },
-                center: { x: liveCam.center.x, y: liveCam.center.y, z: liveCam.center.z },
-                eye: { x: liveCam.eye.x, y: liveCam.eye.y, z: liveCam.eye.z },
-                projection: { type: liveCam.projection?.type || 'perspective' }
-            };
-            el.layout.scene.camera = camCopy;
-            if (el._fullLayout?.scene) {
-                el._fullLayout.scene.camera = {
-                    up: { ...camCopy.up },
-                    center: { ...camCopy.center },
-                    eye: { ...camCopy.eye },
-                    projection: { ...camCopy.projection }
-                };
-            }
-            viewRef.current.camera = camCopy;
-        }
-
-        if (liveAsp && el.layout?.scene) {
-            const aspCopy = { x: liveAsp.x, y: liveAsp.y, z: liveAsp.z };
-            el.layout.scene.aspectmode = 'manual';
-            el.layout.scene.aspectratio = aspCopy;
-            if (el._fullLayout?.scene) {
-                el._fullLayout.scene.aspectmode = 'manual';
-                el._fullLayout.scene.aspectratio = { ...aspCopy };
-            }
-            viewRef.current.aspectratio = aspCopy;
-        }
-
-        return viewRef.current;
-    };
+    const syncSceneViewToLayout = (el, viewRef = savedSceneViewRef) => syncPlotlySceneView(el, viewRef);
 
     const getPointMeta = (day, useMeza = mezaModeRef.current) => {
         return getFractalPointMeta(
@@ -655,18 +616,7 @@ const Fractal = () => {
             const tonalliMeza = convertirTonalliMeza(fechaInput, horaInput);
             const numVal = parseInt(tonalliMeza?.numeroT?.español, 10);
             const symIdx = tonalliSimbolos.findIndex((s) => s.image === tonalliMeza?.signoT?.image);
-            targetDateOverrideRef.current = (!isNaN(numVal) && symIdx !== -1)
-                ? {
-                    day: targetDay,
-                    meta: {
-                        q: numVal % 13,
-                        r: (symIdx + 1) % 20,
-                        numeral: numVal,
-                        symName: tonalliSimbolos[symIdx].image.replace('.png', ''),
-                        symFile: tonalliSimbolos[symIdx].image
-                    }
-                }
-                : null;
+            targetDateOverrideRef.current = buildFractalTargetOverride(targetDay, numVal, symIdx);
             casoBaseRef.current = null;
             mezaModeRef.current = true;
             if (!wasMeza) {
@@ -679,18 +629,7 @@ const Fractal = () => {
             const tonalliCaso = !isNaN(dateObj.getTime()) ? convertirTonalli(dateObj) : null;
             const numVal = parseInt(tonalliCaso?.numero?.español, 10);
             const symIdx = tonalliSimbolos.findIndex((s) => s.image === tonalliCaso?.simbolo?.image);
-            targetDateOverrideRef.current = (!isNaN(numVal) && symIdx !== -1)
-                ? {
-                    day: targetDay,
-                    meta: {
-                        q: numVal % 13,
-                        r: (symIdx + 1) % 20,
-                        numeral: numVal,
-                        symName: tonalliSimbolos[symIdx].image.replace('.png', ''),
-                        symFile: tonalliSimbolos[symIdx].image
-                    }
-                }
-                : null;
+            targetDateOverrideRef.current = buildFractalTargetOverride(targetDay, numVal, symIdx);
             casoBaseRef.current = (!isNaN(numVal) && symIdx !== -1)
                 ? { baseDay: targetDay, numeral0: numVal, symIdx0: symIdx }
                 : null;
@@ -885,12 +824,10 @@ const Fractal = () => {
         const isBase = cat_key === 'base';
 
         // Para 'base' usamos solo 'markers' para ahorrar miles de text nodes WebGL
-        const traceMode = (isBase && labelsVisibility !== 'all') ? 'markers' : 'markers+text';
+        const traceMode = isBase ? 'markers' : 'markers+text';
 
         let textColor = 'rgba(0,0,0,0)';
-        if (labelsVisibility === 'all') {
-            textColor = isDark ? '#E2E8F0' : '#334155';
-        } else if (labelsVisibility === 'highlights') {
+        if (labelsVisibility === 'highlights') {
             textColor = ['base', 'familia_q_1'].includes(cat_key)
                 ? 'rgba(0,0,0,0)'
                 : (isDark ? '#F8FAFC' : '#1E293B');
@@ -1018,6 +955,7 @@ const Fractal = () => {
         responsive: true,
         displayModeBar: true,
         displaylogo: false,
+        plotGlPixelRatio: 1,
         modeBarButtonsToAdd: ['orbitRotation', 'turntableRotation', 'pan3d', 'zoom3d', 'resetCameraDefault']
     }), []);
 
@@ -1314,11 +1252,6 @@ const Fractal = () => {
                 mode: ['markers', 'markers+text', 'markers+text', 'markers+text', 'markers+text', 'markers+text', 'markers+text', 'markers+text'],
                 'textfont.color': colorsArray
             }, targetIndices);
-        } else if (visibilityMode === 'all') {
-            Plotly.restyle(plotDiv, {
-                mode: 'markers+text',
-                'textfont.color': isDark ? '#E2E8F0' : '#334155'
-            }, targetIndices);
         }
     };
 
@@ -1328,24 +1261,7 @@ const Fractal = () => {
         setSpeed(newSpeed);
     };
 
-    const getBadgeStyle = (meta) => {
-        if (!meta) return { bg: '#E2E8F0', color: '#0F172A' };
-        if (meta.classKey === 'nemontemi') {
-            return { bg: FRACTAL_RUMBO_COLORS.nemontemi, color: '#FFFFFF' };
-        }
-        if (meta.classKey === 'inicio_anio') {
-            return { bg: FRACTAL_RUMBO_COLORS.inicio_anio, color: '#FFFFFF' };
-        }
-        if (meta.classKey === 'familia_q_1') {
-            return { bg: '#00CEC9', color: '#0F172A' };
-        }
-        if (FRACTAL_RUMBO_COLORS[meta.classKey]) {
-            return { bg: FRACTAL_RUMBO_COLORS[meta.classKey], color: '#0F172A' };
-        }
-        return { bg: isDark ? '#334155' : '#CBD5E1', color: isDark ? '#F8FAFC' : '#334155' };
-    };
-
-    const badgeStyle = getBadgeStyle(activeDayData);
+    const badgeStyle = getFractalBadgeStyle(activeDayData, isDark);
 
     return (
         <div style={{
@@ -2188,24 +2104,6 @@ const Fractal = () => {
                             }}
                         >
                             • Mostrar Solo Destacados (Rumbos / Nemontemi)
-                        </button>
-                        <button
-                            onClick={() => toggleLabelsVisibility('all')}
-                            style={{
-                                width: '100%',
-                                padding: 'clamp(4px, 0.7vh, 6px)',
-                                fontSize: 'clamp(9px, 1.1vh, 11px)',
-                                fontWeight: 600,
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                textAlign: 'left',
-                                backgroundColor: labelsVisibility === 'all' ? (isDark ? '#2563EB' : '#1D4ED8') : (isDark ? '#0F172A' : '#F1F5F9'),
-                                color: labelsVisibility === 'all' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
-                                transition: 'all 0.3s ease'
-                            }}
-                        >
-                            • Mostrar Todas
                         </button>
                     </div>
                 </div>
