@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { getImagePath, SEGDATOS_VEINTENAS, SEGDATOS_VEINTENASCaso, describirArcoInteractivo, numberM, signos } from '../funtions/funtions';
 import { useTheme } from '../../context/ThemeContext';
-const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, ritualDay, tonalliDia, veintenaCaso, tipo = 'meza' }) => {
+const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, trecenaMeza, ritualDay, tonalliDia, veintenaCaso, trecenaCaso, tipo = 'meza' }) => {
     const isCaso = tipo === 'caso';
     const activeTonalli = isCaso ? tonalliDia : tonalliDiaMeza;
     const activeVeintena = isCaso ? (veintenaCaso ? veintenaCaso.veintena : null) : veintenaMeza;
+    const activeTrecena = isCaso ? trecenaCaso : trecenaMeza;
     const activeRitualDay = isCaso ? (veintenaCaso ? veintenaCaso.dia : null) : ritualDay;
     const [isSpinning, setIsSpinning] = useState(true);
     const { theme } = useTheme();
@@ -46,8 +47,8 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, ritualDay, tonalliD
     const numeroIndex = numberM.indexOf(numeroT);
     const angle13 = activeTonalli ? 352.5 + (numeroIndex * (360 / 13)) : 0;
     const signoName = isCaso
-        ? (tonalliDia ? tonalliDia.simbolo.español : "Lagarto")
-        : (tonalliDiaMeza ? tonalliDiaMeza.signoT.español : "Lagarto");
+        ? (tonalliDia ? tonalliDia.simbolo.español : "Caimán")
+        : (tonalliDiaMeza ? tonalliDiaMeza.signoT.español : "Caimán");
     const signoIndex = signos.indexOf(signoName);
     const angle20 = activeTonalli ? 364.5 - (signoIndex * (360 / 20)) : 0;
     const signImageSrc = isCaso
@@ -263,6 +264,8 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, ritualDay, tonalliD
                     }}>
                         <span style={{ color: isDark ? '#F8FAFC' : '#0F172A', marginLeft: '15px', opacity: 0.8 }}>Veintena: </span>
                         <span style={{ color: 'gold', fontWeight: 'bold', fontSize: '1.2rem' }}>{activeVeintena}</span>
+                        <span style={{ color: isDark ? '#F8FAFC' : '#0F172A', marginLeft: '15px', opacity: 0.8 }}>Trecena: </span>
+                        <span style={{ color: 'gold', fontWeight: 'bold', fontSize: '1.2rem' }}>{activeTrecena}</span>
                         <span style={{ color: isDark ? '#F8FAFC' : '#0F172A', marginLeft: '15px', opacity: 0.8 }}>Día {activeRitualDay} de 365</span>
                     </div>
                 ) : (

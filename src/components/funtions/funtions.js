@@ -1,4 +1,4 @@
-﻿const images = import.meta.glob('../images/*.png', { eager: true, import: 'default' });
+const images = import.meta.glob('../images/*.png', { eager: true, import: 'default' });
 export const getImagePath = (imageName) => {
     const path = `../images/${imageName}`;
     return images[path] || '';
@@ -46,26 +46,26 @@ export const numerosNombres = [
     { español: "12", nahuatl: "Majtlaktli wan ome", nusavi: "Ca", image: "12.png" },
     { español: "13", nahuatl: "Majtlaktli wan yeyi", nusavi: "Si", image: "13.png" }]
 export const trecenas = [
-    { nahuatl: "Ce Cipactli" },
-    { nahuatl: "Ce Ocelotl" },
-    { nahuatl: "Ce Mazatl" },
-    { nahuatl: "Ce Xochitl" },
-    { nahuatl: "Ce Acatl" },
-    { nahuatl: "Ce Miquiztli" },
-    { nahuatl: "Ce Quiahuitl" },
-    { nahuatl: "Ce Malinalli" },
-    { nahuatl: "Ce Coatl" },
-    { nahuatl: "Ce Tecpatl" },
-    { nahuatl: "Ce Ozomatli" },
-    { nahuatl: "Ce Cuetzpalli" },
-    { nahuatl: "Ce Ollin" },
-    { nahuatl: "Ce Itzcuintli" },
-    { nahuatl: "Ce Calli" },
-    { nahuatl: "Ce Cozcacuauhtli" },
-    { nahuatl: "Ce Atl" },
-    { nahuatl: "Ce Echecatl" },
-    { nahuatl: "Ce Cuauhtli" },
-    { nahuatl: "Ce Tochtli" }
+    { nahuatl: "Se Cipactli" },
+    { nahuatl: "Se Ocelotl" },
+    { nahuatl: "Se Mazatl" },
+    { nahuatl: "Se Xochitl" },
+    { nahuatl: "Se Acatl" },
+    { nahuatl: "Se Miquiztli" },
+    { nahuatl: "Se Quiahuitl" },
+    { nahuatl: "Se Malinalli" },
+    { nahuatl: "Se Coatl" },
+    { nahuatl: "Se Tecpatl" },
+    { nahuatl: "Se Ozomatli" },
+    { nahuatl: "Se Cuetzpalli" },
+    { nahuatl: "Se Ollin" },
+    { nahuatl: "Se Itzcuintli" },
+    { nahuatl: "Se Calli" },
+    { nahuatl: "Se Cozcacuauhtli" },
+    { nahuatl: "Se Atl" },
+    { nahuatl: "Se Echecatl" },
+    { nahuatl: "Se Cuauhtli" },
+    { nahuatl: "Se Tochtli" }
 
 ]
 export const cempohuallapohualli = [
@@ -350,6 +350,20 @@ export const cempohualliCaso = (date) => {
         };
     }
 }
+const getTrecenaFromTonalli = (numero, simboloIndex) => {
+    if (!numero || simboloIndex < 0) return null;
+    const startSimbolo = ((simboloIndex - (numero - 1)) % 20 + 20) % 20;
+    const trecenaIndex = (startSimbolo * 17) % 20;
+    return trecenas[trecenaIndex]?.nahuatl || null;
+};
+export const trecenasCaso = (date) => {
+    if (!date) return null;
+    const tonalli = convertirTonalli(date);
+    if (!tonalli) return null;
+    const numero = parseInt(tonalli.numero.español, 10);
+    const simboloIndex = tonalliSimbolos.indexOf(tonalli.simbolo);
+    return getTrecenaFromTonalli(numero, simboloIndex);
+};
 export const obtenerDiaRitualCaso = (sdate, time) => {
     if (!sdate) return null;
     let y, m, d;
@@ -627,6 +641,14 @@ export const cempohualliMeza = (sdate, time) => {
         return "Nemontemi";
     }
 }
+export const trecenasMeza = (sdate, time) => {
+    if (!sdate) return null;
+    const tonalli = convertirTonalliMeza(sdate, time);
+    if (!tonalli) return null;
+    const numero = parseInt(tonalli.numeroT.español, 10);
+    const simboloIndex = tonalliSimbolos.indexOf(tonalli.signoT);
+    return getTrecenaFromTonalli(numero, simboloIndex);
+};
 export const encuentraCoincidence = (
     selectedStartDate,
     selectedEndDate,
@@ -1036,10 +1058,10 @@ export const describirArcoInteractivo = (x, y, radioInt, radioExt, anguloInicio,
 };
 export const numberM = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"];
 export const signos = [
-    "Lagarto", "Viento", "Casa", "Lagartija", "Serpiente",
+    "Caimán", "Viento", "Casa", "Lagartija", "Serpiente",
     "Muerte", "Venado", "Conejo", "Agua", "Perro",
-    "Mono", "Hierba", "Caña", "Jaguar", "Águila",
-    "Zopilote", "Movimiento", "Pedernal", "Lluvia", "Flor"
+    "Mono", "Hierba", "Carrizo", "Ocelote", "Águila",
+    "Águila de collar", "Movimiento", "Pedernal", "Lluvia", "Flor"
 ];
 export const RUMBO_COLORS = {
     tlahuiztlanpa: '#F1C40F',

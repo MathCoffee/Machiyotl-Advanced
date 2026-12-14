@@ -5,13 +5,13 @@ import '../styles/Estilos.css'
 const Inverso = () => {
     const [modo, setModo] = useState('tonalli');
     const [numero, setNumero] = useState(1);
-    const [simbolo, setSimbolo] = useState('Lagarto');
+    const [simbolo, setSimbolo] = useState('Caimán');
     const [selectedStartDate, setSelectedStartDate] = useState(new Date().toISOString().split('T')[0])
     const [selectedEndDate, setSelectedEndDate] = useState(new Date().toISOString().split('T')[0])
     const [results, setResults] = useState([])
     const [tonalliMessage, setTonalliMessage] = useState("")
     const [numeroX, setNumeroX] = useState(1);
-    const [simboloX, setSimboloX] = useState('Caña');
+    const [simboloX, setSimboloX] = useState('Carrizo');
     const [yearStart, setYearStart] = useState(new Date().getFullYear());
     const [yearEnd, setYearEnd] = useState(new Date().getFullYear());
     const [xihuitlResults, setXihuitlResults] = useState([])

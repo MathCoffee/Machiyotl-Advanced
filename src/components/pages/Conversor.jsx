@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { convertirTonalli, convertirXihuitl, convertirTonalliMeza, convertirXihuitlMeza, cempohualliMeza, obtenerDiaRitual, cempohualliCaso, handleLoadPrevious } from '../funtions/funtions';
+import { convertirTonalli, convertirXihuitl, convertirTonalliMeza, convertirXihuitlMeza, cempohualliMeza, obtenerDiaRitual, cempohualliCaso, trecenasCaso, trecenasMeza, handleLoadPrevious } from '../funtions/funtions';
 import CalendarioGiratorio from './CalendarioGiratorio';
 import 'bootstrap/dist/css/bootstrap.min.css'
 import '../styles/Estilos.css'
@@ -11,6 +11,7 @@ const Conversor = () => {
     const [tonalliDiaMeza, setTonalliDiaMeza] = useState(null)
     const [xihuitlAnioMeza, setXihuitlAnioMeza] = useState(null)
     const [veintenaMeza, setVeintenaMeza] = useState(null)
+    const [trecenaMeza, setTrecenaMeza] = useState(null)
     const [ritualDay, setRitualDay] = useState(null)
     const [hasPrevious, setHasPrevious] = useState(() => {
         try {
@@ -25,6 +26,7 @@ const Conversor = () => {
     })
     const [tonalliMediodia, setTonalliMediodia] = useState(null)
     const [veintenaCaso, setVeintenaCaso] = useState(null)
+    const [trecenaCaso, setTrecenaCaso] = useState(null)
     const [history, setHistory] = useState(() => {
         try {
             const savedHistory = sessionStorage.getItem('conversionHistory')
@@ -59,17 +61,21 @@ const Conversor = () => {
         const tonalliResult = convertirTonalli(dateObj)
         const xihuitlResult = convertirXihuitl(dateObj)
         const veintenaResultCaso = cempohualliCaso(dateObj)
+        const trecenaResultCaso = trecenasCaso(dateObj)
         const tonalliResultMeza = convertirTonalliMeza(dateStr, timeStr)
         const xihuitlResultMeza = convertirXihuitlMeza(dateStr, timeStr)
         const veintenaResultMeza = cempohualliMeza(dateStr, timeStr)
+        const trecenaResultMeza = trecenasMeza(dateStr, timeStr)
         const dateMediodia = new Date(`${dateStr}T12:00:00`)
         const tonalliMediodiaResult = convertirTonalli(dateMediodia)
         setTonalliDia(tonalliResult)
         setXihuitlAnio(xihuitlResult)
         setVeintenaCaso(veintenaResultCaso)
+        setTrecenaCaso(trecenaResultCaso)
         setTonalliDiaMeza(tonalliResultMeza)
         setXihuitlAnioMeza(xihuitlResultMeza)
         setVeintenaMeza(veintenaResultMeza)
+        setTrecenaMeza(trecenaResultMeza)
         setTonalliMediodia(tonalliMediodiaResult)
         const ritualData = obtenerDiaRitual(dateStr, timeStr)
         if (ritualData) {
@@ -157,6 +163,7 @@ const Conversor = () => {
                                         tipo="meza"
                                         tonalliDiaMeza={tonalliDiaMeza}
                                         veintenaMeza={veintenaMeza}
+                                        trecenaMeza={trecenaMeza}
                                         ritualDay={ritualDay}
                                     />
                                 ) : (
@@ -166,6 +173,7 @@ const Conversor = () => {
                                                 tipo="meza"
                                                 tonalliDiaMeza={tonalliDiaMeza}
                                                 veintenaMeza={veintenaMeza}
+                                                trecenaMeza={trecenaMeza}
                                                 ritualDay={ritualDay}
                                             />
                                         </div>
@@ -174,6 +182,7 @@ const Conversor = () => {
                                                 tipo="caso"
                                                 tonalliDia={tonalliDia}
                                                 veintenaCaso={veintenaCaso}
+                                                trecenaCaso={trecenaCaso}
                                             />
                                         </div>
                                     </div>
@@ -233,7 +242,7 @@ const Conversor = () => {
                                         </tbody>
                                     </table>
                                     <small className="text-secondary" style={{ fontSize: '12px', color: '#adb5bd' }}>Hora procesada: {tonalliDiaMeza.usedTime}</small><br></br>
-                                    <div className="alert alert-success py-1 small">Esta fecha pertenece a la veintena: {veintenaMeza}</div>
+                                    <div className="alert alert-success py-1 small">Esta fecha pertenece a la veintena: {veintenaMeza} y a la trecena: {trecenaMeza}</div>
                                 </div>
                             </div>
                         </div>
@@ -317,7 +326,7 @@ const Conversor = () => {
                                     </table>
                                     <small className="text-secondary" style={{ fontSize: '12px', color: '#adb5bd' }}>Hora procesada: {tonalliDia.usedTime}</small><br />
                                     {tonalliMediodia && (<small className="text-secondary" style={{ fontSize: '12px', color: '#adb5bd' }}>Al medio día el Tonalli es:  <b> {tonalliMediodia.numero.español}-{tonalliMediodia.simbolo.español}</b></small>)}
-                                    {veintenaCaso && (<div className="alert alert-success py-1 small">Esta fecha pertenece a la veintena: {veintenaCaso.veintena}</div>)}
+                                    {veintenaCaso && (<div className="alert alert-success py-1 small">Esta fecha pertenece a la veintena: {veintenaCaso.veintena} y a la trecena: {trecenaCaso}</div>)}
                                 </div>
                             </div>
                         </div>
