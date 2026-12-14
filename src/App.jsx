@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import reactLogo from './assets/react.svg'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
@@ -10,13 +10,13 @@ import Conversor from './components/pages/Conversor'
 import Inverso from './components/pages/Inverso'
 import Tablero from './components/pages/Tablero'
 import Toro from './components/pages/Toro'
-import Fractal from './components/pages/Fractal'
+import Tori from './components/pages/Tori'
 import Calculadora from './components/pages/Calculadora'
 import { getImagePath } from './components/funtions/funtions'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
 function AppContent() {
   const location = useLocation();
-  const esPaginaToro = location.pathname === '/toro' || location.pathname === '/fractal';
+  const esPaginaToro = location.pathname === '/toro' || location.pathname === '/tori';
   const { theme } = useTheme();
   const BarraDecorativa = (
     <div style={{ display: 'flex', width: '100%', margin: 0, padding: '5px 0', backgroundColor: theme === 'dark' ? '#121212' : '#ffffff', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.3s ease' }}>
@@ -35,7 +35,7 @@ function AppContent() {
           <Route path="/tablero" element={<Tablero />} />
           <Route path="/calculadora" element={<Calculadora />} />
           <Route path="/toro" element={null} />
-          <Route path="/fractal" element={null} />
+          <Route path="/tori" element={null} />
         </Routes>
       </div>
       {location.pathname === '/toro' && (
@@ -43,9 +43,9 @@ function AppContent() {
           <Toro />
         </div>
       )}
-      {location.pathname === '/fractal' && (
+      {location.pathname === '/tori' && (
         <div className="layout-toro-container">
-          <Fractal />
+          <Tori />
         </div>
       )}
       {esPaginaToro && BarraDecorativa}

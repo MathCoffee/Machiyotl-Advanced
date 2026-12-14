@@ -1212,10 +1212,10 @@ export const handleLoadPrevious = (
 };
 
 // ==============================================================================
-// FUNCIONES Y CONSTANTES PARA EL COMPONENTE FRACTAL (Dona de 73 Toros / Xiuhmolpilli)
+// FUNCIONES Y CONSTANTES PARA EL COMPONENTE TORI (Dona de 73 Toros / Xiuhmolpilli)
 // ==============================================================================
 
-export const FRACTAL_RUMBO_COLORS = {
+export const TORI_RUMBO_COLORS = {
     tlahuiztlanpa: '#F1C40F', // Oriente, Este (Amarillo)
     huitztlanpa: '#0984E3',   // Sur (Azul)
     cihuatlanpa: '#D63031',   // Poniente, Oeste (Rojo)
@@ -1225,7 +1225,7 @@ export const FRACTAL_RUMBO_COLORS = {
     inicio_anio: '#D97706'    // Inicio de año de 365 días (Café dorado)
 };
 
-export const FRACTAL_TRACE_KEYS = [
+export const TORI_TRACE_KEYS = [
     'base',
     'familia_q_1',
     'tlahuiztlanpa',
@@ -1236,7 +1236,7 @@ export const FRACTAL_TRACE_KEYS = [
     'inicio_anio'
 ];
 
-export const buildFractalCatContainers = (fractalData) => {
+export const buildToriCatContainers = (toriData) => {
     // Puntos calibrados a tamaño compacto (2.0px) y forma circular
     const containers = {
         base: {
@@ -1249,32 +1249,32 @@ export const buildFractalCatContainers = (fractalData) => {
         },
         tlahuiztlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 2.0, color: FRACTAL_RUMBO_COLORS.tlahuiztlanpa, symbol: 'circle', name: 'Tlahuiztlanpa (Oriente)'
+            size: 2.0, color: TORI_RUMBO_COLORS.tlahuiztlanpa, symbol: 'circle', name: 'Tlahuiztlanpa (Oriente)'
         },
         huitztlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 2.0, color: FRACTAL_RUMBO_COLORS.huitztlanpa, symbol: 'circle', name: 'Huitztlanpa (Sur)'
+            size: 2.0, color: TORI_RUMBO_COLORS.huitztlanpa, symbol: 'circle', name: 'Huitztlanpa (Sur)'
         },
         cihuatlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 2.0, color: FRACTAL_RUMBO_COLORS.cihuatlanpa, symbol: 'circle', name: 'Cihuatlanpa (Poniente)'
+            size: 2.0, color: TORI_RUMBO_COLORS.cihuatlanpa, symbol: 'circle', name: 'Cihuatlanpa (Poniente)'
         },
         mictlanpa: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 2.0, color: FRACTAL_RUMBO_COLORS.mictlanpa, symbol: 'circle', name: 'Mictlanpa (Norte)'
+            size: 2.0, color: TORI_RUMBO_COLORS.mictlanpa, symbol: 'circle', name: 'Mictlanpa (Norte)'
         },
         nemontemi: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 2.0, color: FRACTAL_RUMBO_COLORS.nemontemi, symbol: 'circle', name: 'Día Nemontemi'
+            size: 2.0, color: TORI_RUMBO_COLORS.nemontemi, symbol: 'circle', name: 'Día Nemontemi'
         },
         inicio_anio: {
             x: [], y: [], z: [], text_num: [], text_img: [], hover: [], n: [],
-            size: 2.0, color: FRACTAL_RUMBO_COLORS.inicio_anio, symbol: 'circle', name: 'Inicio de Año (365 días)'
+            size: 2.0, color: TORI_RUMBO_COLORS.inicio_anio, symbol: 'circle', name: 'Inicio de Año (365 días)'
         }
     };
 
-    fractalData.trajectory.forEach((t) => {
-        const pt = fractalData.points[t.n];
+    toriData.trajectory.forEach((t) => {
+        const pt = toriData.points[t.n];
         if (!pt) return;
         const container = containers[pt.classKey] || containers.base;
         container.x.push(t.x);
@@ -1293,18 +1293,18 @@ export const buildFractalCatContainers = (fractalData) => {
     return containers;
 };
 
-export const getFractalSegments = (maxDay, fractalData) => {
+export const getToriSegments = (maxDay, toriData) => {
     const segments = {
         toro_impar: [],   // Toro 1, 3, 5... (Gris claro)
         toro_par: [],     // Toro 2, 4, 6... (Gris oscuro)
         nemontemi: []     // Nemontemi 5 días (Morado)
     };
 
-    const activeTrajectory = fractalData.trajectory.slice(0, maxDay);
+    const activeTrajectory = toriData.trajectory.slice(0, maxDay);
     if (!activeTrajectory || activeTrajectory.length === 0) return segments;
 
     const getPointCategory = (n) => {
-        const pt = fractalData.points[n];
+        const pt = toriData.points[n];
         if (!pt) return 'toro_impar';
         if (pt.classKey === 'nemontemi') {
             return 'nemontemi';
@@ -1333,16 +1333,16 @@ export const getFractalSegments = (maxDay, fractalData) => {
 };
 
 /**
- * Precalcula TODOS los segmentos de trayectoria del fractal de una sola vez
+ * Precalcula TODOS los segmentos de trayectoria del tori de una sola vez
  * y los almacena en un array indexado por día (1-based).
  * Esto elimina el loop costoso de 18,980 puntos en cada frame de animación.
- * Usar con buildFractalSegmentCache(fractalData) al cargar el módulo.
+ * Usar con buildToriSegmentCache(toriData) al cargar el módulo.
  */
-export const buildFractalSegmentCache = (fractalData) => {
-    const totalDays = fractalData.trajectory.length;
+export const buildToriSegmentCache = (toriData) => {
+    const totalDays = toriData.trajectory.length;
 
     const getPointCategory = (n) => {
-        const pt = fractalData.points[n];
+        const pt = toriData.points[n];
         if (!pt) return 'toro_impar';
         if (pt.classKey === 'nemontemi') return 'nemontemi';
         return (pt.toro % 2 !== 0) ? 'toro_impar' : 'toro_par';
@@ -1362,10 +1362,10 @@ export const buildFractalSegmentCache = (fractalData) => {
     // Para cada día, guardamos cuántos puntos hay en cada categoría (incluyendo nulls)
     const counts = new Array(totalDays + 1);
 
-    let prevCat = getPointCategory(fractalData.trajectory[0].n);
-    flat[prevCat].x.push(fractalData.trajectory[0].x);
-    flat[prevCat].y.push(fractalData.trajectory[0].y);
-    flat[prevCat].z.push(fractalData.trajectory[0].z);
+    let prevCat = getPointCategory(toriData.trajectory[0].n);
+    flat[prevCat].x.push(toriData.trajectory[0].x);
+    flat[prevCat].y.push(toriData.trajectory[0].y);
+    flat[prevCat].z.push(toriData.trajectory[0].z);
     counts[1] = {
         toro_impar: flat.toro_impar.x.length,
         toro_par: flat.toro_par.x.length,
@@ -1373,14 +1373,14 @@ export const buildFractalSegmentCache = (fractalData) => {
     };
 
     for (let i = 1; i < totalDays; i++) {
-        const t = fractalData.trajectory[i];
+        const t = toriData.trajectory[i];
         const cat = getPointCategory(t.n);
 
         if (cat !== prevCat) {
             if (flat[cat].x.length > 0) {
                 flat[cat].x.push(null); flat[cat].y.push(null); flat[cat].z.push(null);
             }
-            const prev = fractalData.trajectory[i - 1];
+            const prev = toriData.trajectory[i - 1];
             flat[cat].x.push(prev.x); flat[cat].y.push(prev.y); flat[cat].z.push(prev.z);
             prevCat = cat;
         }
@@ -1399,10 +1399,10 @@ export const buildFractalSegmentCache = (fractalData) => {
 };
 
 /**
- * Obtiene los segmentos del fractal para el día indicado usando el caché precalculado.
- * Mucho más rápido que getFractalSegments para la animación frame a frame.
+ * Obtiene los segmentos del tori para el día indicado usando el caché precalculado.
+ * Mucho más rápido que getToriSegments para la animación frame a frame.
  */
-export const getFractalSegmentsFromCache = (day, cache) => {
+export const getToriSegmentsFromCache = (day, cache) => {
     const c = cache.counts[day];
     if (!c) return {
         toro_impar: { x: [], y: [], z: [] },
@@ -1428,7 +1428,7 @@ export const getFractalSegmentsFromCache = (day, cache) => {
     };
 };
 
-export const buildFractalToroRings = (totalToros = 73, R_macro = 24.0, r_toro = 3.0, r_minor = 0.85) => {
+export const buildToriToroRings = (totalToros = 73, R_macro = 24.0, r_toro = 3.0, r_minor = 0.85) => {
     // Genera una malla 3D translúcida (mesh3d) de los 73 toros en forma de anillos/donas
     // similar a selenoide.jpg, en una sola traza ligera de WebGL.
     const x = [];
@@ -1494,7 +1494,7 @@ export const buildFractalToroRings = (totalToros = 73, R_macro = 24.0, r_toro = 
     };
 };
 
-export const buildFractalOuterTorus = (R_macro = 24.0, R_tube = 3.85) => {
+export const buildToriOuterTorus = (R_macro = 24.0, R_tube = 3.85) => {
     // Superficie translúcida ligera del toro envolvente ("el toro de toros")
     const uSteps = 24;
     const vSteps = 48;
@@ -1550,7 +1550,7 @@ export const buildActiveToroHighlight = (toroNum = 1, R_macro = 24.0, r_toro = 3
     };
 };
 
-export const getFractalSlidersSteps = (totalToros = 73) => {
+export const getToriSlidersSteps = (totalToros = 73) => {
     return Array.from({ length: totalToros }, (_, i) => ({
         label: `Toro ${i + 1}`,
         method: 'skip'
@@ -1605,8 +1605,8 @@ export const getCasoTonalliOffset = (day, casoBase) => {
     };
 };
 
-export const getFractalPointMeta = (fractalData, day, useMeza = false, targetOverride = null, casoBase = null) => {
-    const base = fractalData.points[day];
+export const getToriPointMeta = (toriData, day, useMeza = false, targetOverride = null, casoBase = null) => {
+    const base = toriData.points[day];
     if (!base) return null;
     if (targetOverride && targetOverride.day === day) {
         return { ...base, ...targetOverride.meta };
@@ -1620,17 +1620,17 @@ export const getFractalPointMeta = (fractalData, day, useMeza = false, targetOve
     return base;
 };
 
-export const buildFractalMezaLabelsMatrix = (catContainers, fractalData, mode, targetOverride = null, includeHover = true) => {
+export const buildToriMezaLabelsMatrix = (catContainers, toriData, mode, targetOverride = null, includeHover = true) => {
     const textMatrix = [];
     const hoverMatrix = includeHover ? [] : null;
-    for (let k = 0; k < FRACTAL_TRACE_KEYS.length; k++) {
-        const cat = catContainers[FRACTAL_TRACE_KEYS[k]];
+    for (let k = 0; k < TORI_TRACE_KEYS.length; k++) {
+        const cat = catContainers[TORI_TRACE_KEYS[k]];
         const len = cat.n.length;
         const texts = new Array(len);
         const hovers = includeHover ? new Array(len) : null;
         for (let idx = 0; idx < len; idx++) {
             const n = cat.n[idx];
-            const pt = getFractalPointMeta(fractalData, n, true, targetOverride);
+            const pt = getToriPointMeta(toriData, n, true, targetOverride);
             texts[idx] = mode === 'numeros'
                 ? `(${pt.q},${pt.r})`
                 : `${pt.numeral}-${pt.symName}`;
@@ -1647,7 +1647,7 @@ export const buildFractalMezaLabelsMatrix = (catContainers, fractalData, mode, t
     return { textMatrix, hoverMatrix };
 };
 
-// Dado un día (1..18980) del Fractal, devuelve cuántos días Nemontemi (0..260) se han alcanzado
+// Dado un día (1..18980) del Tori, devuelve cuántos días Nemontemi (0..260) se han alcanzado
 export const getNemontemiProgress = (day) => {
     if (!day || day < 1) return 0;
     const clamped = Math.min(18980, day);
@@ -1659,8 +1659,8 @@ export const getNemontemiProgress = (day) => {
     return completedYears * 5 + Math.max(0, dayInYear - 360);
 };
 
-// Dado el índice Nemontemi m (1..260), devuelve el día correspondiente (1..18980) en el Fractal
-export const getNemontemiFractalDay = (nemIndex) => {
+// Dado el índice Nemontemi m (1..260), devuelve el día correspondiente (1..18980) en el Tori
+export const getNemontemiToriDay = (nemIndex) => {
     const yearIdx = Math.floor((nemIndex - 1) / 5);
     const offset = (nemIndex - 1) % 5;
     return yearIdx * 365 + 361 + offset;
@@ -1707,19 +1707,19 @@ export const buildNemontemiToroSurface = () => {
     };
 };
 
-export const buildNemontemiLabelsPayload = (toroData, fractalData, mode, useMeza = false, targetOverride = null) => {
+export const buildNemontemiLabelsPayload = (toroData, toriData, mode, useMeza = false, targetOverride = null) => {
     const len = toroData.trajectory.length;
     const texts = new Array(len);
     const hovers = new Array(len);
     for (let idx = 0; idx < len; idx++) {
         const nemIndex = idx + 1;
-        const fractalDay = getNemontemiFractalDay(nemIndex);
-        const pt = getFractalPointMeta(fractalData, fractalDay, useMeza, targetOverride);
+        const toriDay = getNemontemiToriDay(nemIndex);
+        const pt = getToriPointMeta(toriData, toriDay, useMeza, targetOverride);
         texts[idx] = mode === 'numeros'
             ? `(${pt.q},${pt.r})`
             : `${pt.numeral}-${pt.symName}`;
         hovers[idx] =
-            `Nemontemi ${nemIndex}/260 · Día Fractal ${fractalDay}<br>` +
+            `Nemontemi ${nemIndex}/260 · Día Tori ${toriDay}<br>` +
             `<b>${pt.numeral} ${pt.symName.toUpperCase()}</b> (${pt.q}, ${pt.r})<br>` +
             `${pt.className}`;
     }
@@ -1770,24 +1770,24 @@ export const syncPlotlySceneView = (el, viewRef) => {
     return viewRef.current;
 };
 
-export const getFractalBadgeStyle = (meta, isDark) => {
+export const getToriBadgeStyle = (meta, isDark) => {
     if (!meta) return { bg: '#E2E8F0', color: '#0F172A' };
     if (meta.classKey === 'nemontemi') {
-        return { bg: FRACTAL_RUMBO_COLORS.nemontemi, color: '#FFFFFF' };
+        return { bg: TORI_RUMBO_COLORS.nemontemi, color: '#FFFFFF' };
     }
     if (meta.classKey === 'inicio_anio') {
-        return { bg: FRACTAL_RUMBO_COLORS.inicio_anio, color: '#FFFFFF' };
+        return { bg: TORI_RUMBO_COLORS.inicio_anio, color: '#FFFFFF' };
     }
     if (meta.classKey === 'familia_q_1') {
         return { bg: '#00CEC9', color: '#0F172A' };
     }
-    if (FRACTAL_RUMBO_COLORS[meta.classKey]) {
-        return { bg: FRACTAL_RUMBO_COLORS[meta.classKey], color: '#0F172A' };
+    if (TORI_RUMBO_COLORS[meta.classKey]) {
+        return { bg: TORI_RUMBO_COLORS[meta.classKey], color: '#0F172A' };
     }
     return { bg: isDark ? '#334155' : '#CBD5E1', color: isDark ? '#F8FAFC' : '#334155' };
 };
 
-export const buildFractalTargetOverride = (day, numVal, symIdx) => {
+export const buildToriTargetOverride = (day, numVal, symIdx) => {
     if (isNaN(numVal) || symIdx === -1) return null;
     const symFile = tonalliSimbolos[symIdx].image;
     return {
