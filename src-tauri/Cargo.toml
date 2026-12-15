@@ -1,7 +1,7 @@
 [package]
 name = "kuahnemismachiyotl"
-version = "1.3.0"
-description = "Machiyotl-Advanced - Calendarios Precoloniales, Toro y Fractal 3D"
+version = "1.4.0"
+description = "Machiyotl-Advanced - Calendarios Precoloniales, Toro y Tori 3D"
 authors = ["Flor de Maria Cruz Reyes", "Ramiro Carrillo Catalán"]
 edition = "2021"
 

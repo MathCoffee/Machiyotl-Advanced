@@ -1,6 +1,6 @@
 # 📖 Guía de Instalación: Machiyotl-Advanced (Kāuhnemismachiyotl Escritorio)
 
-**Machiyotl-Advanced** (*Kāuhnemismachiyotl*) es una aplicación de escritorio nativa e independiente para **macOS** y **Windows**. No requiere tener instalado Python, Node.js ni ningún programa adicional; todo viene empaquetado y listo para usar, incluyendo la visualización del **Fractal Tórico 3D (Dona de 73 Toros / Xiuhmolpilli de 52 años)** y el **Toro Nemontemi**.
+**Machiyotl-Advanced** (*Kāuhnemismachiyotl*) es una aplicación de escritorio nativa e independiente para **macOS** y **Windows**. No requiere tener instalado Python, Node.js ni ningún programa adicional; todo viene empaquetado y listo para usar, incluyendo el **Calendario Giratorio con anillo de Trecenas**, el **Toro 3D** y el **Tori 3D (Dona de 73 Toros / Xiuhmolpilli de 52 años)** con **Toro Nemontemi**.
 
 ---
 
@@ -12,9 +12,9 @@ Puedes descargar el instalador oficial más reciente directamente desde GitHub R
 [https://github.com/MathCoffee/Machiyotl-Advanced/releases/latest](https://github.com/MathCoffee/Machiyotl-Advanced/releases/latest)
 
 * **Para usuarios de Mac con Apple Silicon (M1, M2, M3, M4)**:  
-  Descarga el archivo [Machiyotl-Advanced_1.3.0_aarch64.dmg](https://github.com/MathCoffee/Machiyotl-Advanced/releases/download/v1.3.0/Machiyotl-Advanced_1.3.0_aarch64.dmg).
+  Descarga el archivo [Machiyotl-Advanced_1.4.0_aarch64.dmg](https://github.com/MathCoffee/Machiyotl-Advanced/releases/download/v1.4.0/Machiyotl-Advanced_1.4.0_aarch64.dmg).
 * **Para usuarios de Mac con procesador Intel (Core i3, i5, i7, i9 — macOS Sequoia, Sonoma, Ventura)**:  
-  Descarga el archivo [Machiyotl-Advanced_1.3.0_x64.dmg](https://github.com/MathCoffee/Machiyotl-Advanced/releases/download/v1.3.0/Machiyotl-Advanced_1.3.0_x64.dmg).
+  Descarga el archivo [Machiyotl-Advanced_1.4.0_x64.dmg](https://github.com/MathCoffee/Machiyotl-Advanced/releases/download/v1.4.0/Machiyotl-Advanced_1.4.0_x64.dmg).
 * **Para usuarios de Windows (PC)**:  
   *(Disponible mediante compilación automatizada en GitHub Actions)*. El instalador `.exe` (Setup) o `.msi` se genera al ejecutar el flujo de compilación para Windows.
 
@@ -56,11 +56,11 @@ Dado que la aplicación es de código abierto y no proviene de la Mac App Store,
 
 Al abrir **Machiyotl-Advanced**, tendrás acceso inmediato y sin conexión a internet a:
 * **Inicio**: Introducción y fundamentos matemáticos/calendáricos.
-* **Conversor**: Traducción e interrelación entre fechas gregorianas y cuentas mesoamericanas (Tonalpohualli, Xiuhpohualli).
+* **Conversor**: Traducción e interrelación entre fechas gregorianas y cuentas mesoamericanas (Tonalpohualli, Xiuhpohualli, veintenas y trecenas) con Calendario Giratorio interactivo.
 * **Inverso**: Búsqueda inversa a partir de glifos y numerales.
 * **Tablero**: Matriz glífica interactiva.
 * **Toro 3D**: Visualización geométrica tridimensional del toroide calendárico (260 días) con numerales e imágenes.
-* **Fractal 3D**: Visualización tridimensional del Fractal Tórico (dona de 73 toros / 18,980 días / 52 años del Xiuhmolpilli) y Toro Nemontemi.
+* **Tori 3D**: Visualización tridimensional del Tori Tórico (dona de 73 toros / 18,980 días / 52 años del Xiuhmolpilli) y Toro Nemontemi.
 * **Calculadora**: Herramienta de cómputo y correlación calendárica.
 
 ---
