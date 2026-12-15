@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { getImagePath, SEGDATOS_VEINTENAS, SEGDATOS_VEINTENASCaso, describirArcoInteractivo, numberM, signos } from '../funtions/funtions';
+import { getImagePath, SEGDATOS_VEINTENAS, SEGDATOS_VEINTENASCaso, describirArcoInteractivo, numberM, signos, trecenas } from '../funtions/funtions';
 import { useTheme } from '../../context/ThemeContext';
-const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, ritualDay, tonalliDia, veintenaCaso, tipo = 'meza' }) => {
+const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, trecenaMeza, ritualDay, tonalliDia, veintenaCaso, trecenaCaso, tipo = 'meza' }) => {
     const isCaso = tipo === 'caso';
     const activeTonalli = isCaso ? tonalliDia : tonalliDiaMeza;
     const activeVeintena = isCaso ? (veintenaCaso ? veintenaCaso.veintena : null) : veintenaMeza;
+    const activeTrecena = isCaso ? trecenaCaso : trecenaMeza;
     const activeRitualDay = isCaso ? (veintenaCaso ? veintenaCaso.dia : null) : ritualDay;
     const [isSpinning, setIsSpinning] = useState(true);
     const { theme } = useTheme();
@@ -40,14 +41,15 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, ritualDay, tonalliD
     }, []);
     const angle365 = 0;
     const angleVeintenas = 0;
+    const angleTrecenas = 0;
     const numeroT = isCaso
         ? (tonalliDia ? tonalliDia.numero.español : "1")
         : (tonalliDiaMeza ? tonalliDiaMeza.numeroT.español : "1");
     const numeroIndex = numberM.indexOf(numeroT);
     const angle13 = activeTonalli ? 352.5 + (numeroIndex * (360 / 13)) : 0;
     const signoName = isCaso
-        ? (tonalliDia ? tonalliDia.simbolo.español : "Lagarto")
-        : (tonalliDiaMeza ? tonalliDiaMeza.signoT.español : "Lagarto");
+        ? (tonalliDia ? tonalliDia.simbolo.español : "Caimán")
+        : (tonalliDiaMeza ? tonalliDiaMeza.signoT.español : "Caimán");
     const signoIndex = signos.indexOf(signoName);
     const angle20 = activeTonalli ? 364.5 - (signoIndex * (360 / 20)) : 0;
     const signImageSrc = isCaso
@@ -59,6 +61,7 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, ritualDay, tonalliD
     const centroSVG = 500;
     const desfasamientoVeintenas = 106.5;
     const desfasamientoDias = 107;
+    const desfasamientoTrecenas = 107;
     return (
         <div ref={containerRef} className="calendar-visual-container mt-4 p-2 p-md-4 rounded-5" style={{
             background: isDark ? '#1E293B' : '#FFFFFF',
@@ -245,6 +248,37 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, ritualDay, tonalliD
                             </g>
                         </svg>
                     </div>
+                    <div className={`ring ring-trecenas ${isSpinning ? 'spinning-right' : ''}`} style={{
+                        position: 'absolute', width: '77%', height: '77%',
+                        transform: isSpinning ? '' : `rotate(${angleTrecenas}deg)`,
+                        transition: 'transform 3.5s cubic-bezier(0.23, 1, 0.32, 1)',
+                        zIndex: 4
+                    }}>
+                        <img src={getImagePath('trecenas-002.png')} alt="Trecenas" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                        <svg className="position-absolute top-0 start-0 w-100 h-100" viewBox="0 0 1000 1000" style={{ pointerEvents: 'none' }}>
+                            <g>
+                                {trecenas.map((trecena, index) => {
+                                    const amplitudTrecena = 360 / trecenas.length;
+                                    const anguloInicio = desfasamientoTrecenas + (index * amplitudTrecena);
+                                    const anguloFin = anguloInicio + amplitudTrecena;
+                                    const pathData = describirArcoInteractivo(centroSVG, centroSVG, 455, 500, anguloInicio, anguloFin);
+                                    const esTrecenaActiva = !isSpinning && activeTrecena === trecena.nahuatl;
+                                    return (
+                                        <path
+                                            key={`trecena-${trecena.nahuatl}`}
+                                            d={pathData}
+                                            fill={esTrecenaActiva ? '#ebcc05de' : 'transparent'}
+                                            opacity={esTrecenaActiva ? '1' : '0'}
+                                            style={{
+                                                mixBlendMode: 'hard-light',
+                                                transition: 'opacity 0.3s ease, fill 0.3s ease'
+                                            }}
+                                        />
+                                    );
+                                })}
+                            </g>
+                        </svg>
+                    </div>
                     {!isSpinning && (
                         <div className="intersection-glow" style={{
                             position: 'absolute', top: '68%', left: '30%', width: '60px', height: '60px',
@@ -263,6 +297,8 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, ritualDay, tonalliD
                     }}>
                         <span style={{ color: isDark ? '#F8FAFC' : '#0F172A', marginLeft: '15px', opacity: 0.8 }}>Veintena: </span>
                         <span style={{ color: 'gold', fontWeight: 'bold', fontSize: '1.2rem' }}>{activeVeintena}</span>
+                        <span style={{ color: isDark ? '#F8FAFC' : '#0F172A', marginLeft: '15px', opacity: 0.8 }}>Trecena: </span>
+                        <span style={{ color: 'gold', fontWeight: 'bold', fontSize: '1.2rem' }}>{activeTrecena}</span>
                         <span style={{ color: isDark ? '#F8FAFC' : '#0F172A', marginLeft: '15px', opacity: 0.8 }}>Día {activeRitualDay} de 365</span>
                     </div>
                 ) : (

@@ -30,11 +30,56 @@ const Toro = () => {
     const plotAreaRef = useRef(null);
     const followModeRef = useRef('trayectoria');
     const representationRef = useRef('imagenes');
-    const speedRef = useRef(300);
     const [labelsVisibility, setLabelsVisibility] = useState('none');
     const currentDayRef = useRef(1);
     const isAnimatingRef = useRef(false);
     const animationIntervalRef = useRef(null);
+    const savedSceneViewRef = useRef({ camera: null, aspectratio: null });
+    const hasUserInteractedCameraRef = useRef(false);
+    const initialCameraConfig = useMemo(() => ({
+        projection: { type: 'perspective' }
+    }), []);
+    const syncSceneViewToLayout = (el) => {
+        const sceneObj = el?._fullLayout?.scene?._scene;
+        if (!sceneObj) return null;
+        if (sceneObj.camera?.view?.lastT && sceneObj.camera?.view?.flush) {
+            sceneObj.camera.view.flush(sceneObj.camera.view.lastT());
+        }
+        const liveCam = sceneObj.getCamera?.();
+        const liveAsp = sceneObj.glplot?.getAspectratio?.();
+        if (liveCam && el.layout?.scene) {
+            const camCopy = {
+                up: { x: liveCam.up.x, y: liveCam.up.y, z: liveCam.up.z },
+                center: { x: liveCam.center.x, y: liveCam.center.y, z: liveCam.center.z },
+                eye: { x: liveCam.eye.x, y: liveCam.eye.y, z: liveCam.eye.z },
+                projection: { type: liveCam.projection?.type || 'perspective' }
+            };
+            el.layout.scene.camera = camCopy;
+            layoutRef.current.scene.camera = camCopy;
+            if (el._fullLayout?.scene) {
+                el._fullLayout.scene.camera = {
+                    up: { ...camCopy.up },
+                    center: { ...camCopy.center },
+                    eye: { ...camCopy.eye },
+                    projection: { ...camCopy.projection }
+                };
+            }
+            savedSceneViewRef.current.camera = camCopy;
+        }
+        if (liveAsp && el.layout?.scene) {
+            const aspCopy = { x: liveAsp.x, y: liveAsp.y, z: liveAsp.z };
+            el.layout.scene.aspectmode = 'manual';
+            el.layout.scene.aspectratio = aspCopy;
+            layoutRef.current.scene.aspectmode = 'manual';
+            layoutRef.current.scene.aspectratio = aspCopy;
+            if (el._fullLayout?.scene) {
+                el._fullLayout.scene.aspectmode = 'manual';
+                el._fullLayout.scene.aspectratio = { ...aspCopy };
+            }
+            savedSceneViewRef.current.aspectratio = aspCopy;
+        }
+        return savedSceneViewRef.current;
+    };
     const updateSidebar = (day) => {
         const data = toroData.points[day];
         if (data) {
@@ -53,7 +98,7 @@ const Toro = () => {
             bgcolor: '#FFFFFF',
             aspectmode: 'data',
             uirevision: 'toro-view',
-            camera: { projection: { type: 'orthographic' } }
+            camera: { projection: { type: 'perspective' } }
         },
         showlegend: false,
         modebar: {
@@ -83,9 +128,6 @@ const Toro = () => {
     useEffect(() => {
         representationRef.current = currentRepresentation;
     }, [currentRepresentation]);
-    useEffect(() => {
-        speedRef.current = speed;
-    }, [speed]);
     useEffect(() => {
         Object.keys(toroData.points).forEach((key) => {
             const data = toroData.points[key];
@@ -139,7 +181,7 @@ const Toro = () => {
         }
         if (!lastFrameTimeRef.current) lastFrameTimeRef.current = timestamp;
         const elapsed = timestamp - lastFrameTimeRef.current;
-        if (elapsed >= speedRef.current) {
+        if (elapsed >= speed) {
             lastFrameTimeRef.current = timestamp;
             const totalPoints = toroData.trajectory.length;
             if (currentDayRef.current >= totalPoints) {
@@ -160,7 +202,7 @@ const Toro = () => {
                     up: { x: currentCamera.up.x, y: currentCamera.up.y, z: currentCamera.up.z },
                     center: { x: currentCamera.center.x, y: currentCamera.center.y, z: currentCamera.center.z },
                     eye: { x: currentCamera.eye.x, y: currentCamera.eye.y, z: currentCamera.eye.z },
-                    projection: { type: 'orthographic' }
+                    projection: { type: currentCamera.projection?.type || 'perspective' }
                 };
             }
             Plotly.restyle(plotDiv, {
@@ -243,39 +285,22 @@ const Toro = () => {
                     const ptMeta = toroData.points[currentPt.n];
                     const textLabel = representationRef.current === 'numeros' ? `(${ptMeta.q},${ptMeta.r})` : `${ptMeta.numeral}-${ptMeta.symName}`;
                     const segments = getRumboSegments(day);
-                    if (el.layout && el.layout.scene && el.layout.scene.camera) {
+                    if (hasUserInteractedCameraRef.current) {
+                        syncSceneViewToLayout(el);
+                    } else if (el.layout && el.layout.scene && el.layout.scene.camera) {
                         layoutRef.current.scene.camera = el.layout.scene.camera;
                     }
                     layoutRef.current.sliders[0].active = day - 1;
-                    Plotly.restyle(el, {
-                        x: [
-                            segments.tlahuiztlanpa.map(s => s.x),
-                            segments.huitztlanpa.map(s => s.x),
-                            segments.cihuatlanpa.map(s => s.x),
-                            segments.mictlanpa.map(s => s.x),
-                            [currentPt.x]
-                        ],
-                        y: [
-                            segments.tlahuiztlanpa.map(s => s.y),
-                            segments.huitztlanpa.map(s => s.y),
-                            segments.cihuatlanpa.map(s => s.y),
-                            segments.mictlanpa.map(s => s.y),
-                            [currentPt.y]
-                        ],
-                        z: [
-                            segments.tlahuiztlanpa.map(s => s.z),
-                            segments.huitztlanpa.map(s => s.z),
-                            segments.cihuatlanpa.map(s => s.z),
-                            segments.mictlanpa.map(s => s.z),
-                            [currentPt.z]
-                        ],
-                        text: [null, null, null, null, [textLabel]],
-                        'textfont.size': [null, null, null, null, [representationRef.current === 'numeros' ? 28 : 16]]
-                    }, [7, 8, 9, 10, 11]);
-                    Plotly.relayout(el, {
-                        'sliders[0].active': day - 1,
-                        'scene.camera': layoutRef.current.scene.camera
-                    });
+                    const updatedData = [...el.data];
+                    updatedData[7] = { ...updatedData[7], x: segments.tlahuiztlanpa.map(s => s.x), y: segments.tlahuiztlanpa.map(s => s.y), z: segments.tlahuiztlanpa.map(s => s.z) };
+                    updatedData[8] = { ...updatedData[8], x: segments.huitztlanpa.map(s => s.x), y: segments.huitztlanpa.map(s => s.y), z: segments.huitztlanpa.map(s => s.z) };
+                    updatedData[9] = { ...updatedData[9], x: segments.cihuatlanpa.map(s => s.x), y: segments.cihuatlanpa.map(s => s.y), z: segments.cihuatlanpa.map(s => s.z) };
+                    updatedData[10] = { ...updatedData[10], x: segments.mictlanpa.map(s => s.x), y: segments.mictlanpa.map(s => s.y), z: segments.mictlanpa.map(s => s.z) };
+                    updatedData[11] = {
+                        ...updatedData[11], x: [[currentPt.x]], y: [[currentPt.y]], z: [[currentPt.z]], text: [[textLabel]],
+                        textfont: { ...updatedData[11].textfont, size: representationRef.current === 'numeros' ? 28 : 16 }
+                    };
+                    Plotly.react(el, updatedData, layoutRef.current);
                 }
             }
         });
@@ -283,9 +308,11 @@ const Toro = () => {
         if (targetContainer) {
             targetContainer.onmousedown = () => {
                 isUserInteractingRef.current = true;
+                hasUserInteractedCameraRef.current = true;
             };
             targetContainer.onmouseup = () => {
                 isUserInteractingRef.current = false;
+                setTimeout(() => syncSceneViewToLayout(el), 150);
             };
             targetContainer.onmouseleave = () => {
                 isUserInteractingRef.current = false;
@@ -299,14 +326,64 @@ const Toro = () => {
                 return;
             }
             isUserInteractingRef.current = true;
+            hasUserInteractedCameraRef.current = true;
             clearTimeout(el._wheelTimeout);
             el._wheelTimeout = setTimeout(() => {
                 isUserInteractingRef.current = false;
+                syncSceneViewToLayout(el);
             }, 150);
         };
         el.removeEventListener('wheel', el._wheelCaptureHandler, true);
         el._wheelCaptureHandler = handleWheelCapture;
         el.addEventListener('wheel', handleWheelCapture, true);
+        const handleModebarClickCapture = (e) => {
+            const btn = e.target?.closest?.('.modebar-btn');
+            if (!btn) return;
+            const attr = btn.getAttribute('data-attr');
+            if (attr === 'resetDefault' || attr === 'resetLastSave') {
+                savedSceneViewRef.current = { camera: null, aspectratio: null };
+                hasUserInteractedCameraRef.current = false;
+                if (el.layout?.scene) {
+                    el.layout.scene.aspectmode = 'data';
+                    delete el.layout.scene.aspectratio;
+                    el.layout.scene.camera = { ...initialCameraConfig };
+                }
+                layoutRef.current.scene.aspectmode = 'data';
+                delete layoutRef.current.scene.aspectratio;
+                layoutRef.current.scene.camera = { ...initialCameraConfig };
+                return;
+            }
+            if (attr === 'scene.dragmode') {
+                const newDragmode = btn.getAttribute('data-val');
+                if (!newDragmode) return;
+                e.stopImmediatePropagation();
+                e.preventDefault();
+                hasUserInteractedCameraRef.current = true;
+                syncSceneViewToLayout(el);
+                const sceneObj = el._fullLayout?.scene?._scene;
+                if (el.layout?.scene) el.layout.scene.dragmode = newDragmode;
+                if (el._fullLayout?.scene) el._fullLayout.scene.dragmode = newDragmode;
+                const topDragmode = newDragmode === 'pan' ? 'pan' : 'zoom';
+                if (el.layout) el.layout.dragmode = topDragmode;
+                if (el._fullLayout) el._fullLayout.dragmode = topDragmode;
+                if (sceneObj?.updateFx) {
+                    sceneObj.updateFx(newDragmode, el._fullLayout?.scene?.hovermode || 'closest');
+                }
+                if (el._fullLayout?._modebar?.updateActiveButton) {
+                    el._fullLayout._modebar.updateActiveButton(btn);
+                } else {
+                    const modebarBtns = el.querySelectorAll('.modebar-btn[data-attr="scene.dragmode"]');
+                    modebarBtns.forEach((b) => {
+                        b.classList.toggle('active', b.getAttribute('data-val') === newDragmode);
+                    });
+                }
+            }
+        };
+        if (el._modebarClickCaptureHandler) {
+            el.removeEventListener('click', el._modebarClickCaptureHandler, true);
+        }
+        el._modebarClickCaptureHandler = handleModebarClickCapture;
+        el.addEventListener('click', handleModebarClickCapture, true);
     };
     const categoryTraces = useMemo(() => TRACE_KEYS.map((cat_key) => {
         const cat = catContainers[cat_key];
@@ -339,30 +416,27 @@ const Toro = () => {
             customdata: cat.n,
             name: cat.name
         };
-    }), []);
-    const plotData = useMemo(() => {
-        const initialSegments = getRumboSegments(currentDayRef.current);
-        const initialPt = toroData.trajectory[currentDayRef.current - 1] || toroData.trajectory[0];
-        const initialMeta = toroData.points[initialPt.n];
-        const trailTraces = [
-            { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Oriente', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.tlahuiztlanpa.map(s => s.x), y: initialSegments.tlahuiztlanpa.map(s => s.y), z: initialSegments.tlahuiztlanpa.map(s => s.z), line: { color: RUMBO_COLORS.tlahuiztlanpa, width: 5.5 } },
-            { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Sur', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.huitztlanpa.map(s => s.x), y: initialSegments.huitztlanpa.map(s => s.y), z: initialSegments.huitztlanpa.map(s => s.z), line: { color: RUMBO_COLORS.huitztlanpa, width: 5.5 } },
-            { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Poniente', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.cihuatlanpa.map(s => s.x), y: initialSegments.cihuatlanpa.map(s => s.y), z: initialSegments.cihuatlanpa.map(s => s.z), line: { color: RUMBO_COLORS.cihuatlanpa, width: 5.5 } },
-            { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Norte', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.mictlanpa.map(s => s.x), y: initialSegments.mictlanpa.map(s => s.y), z: initialSegments.mictlanpa.map(s => s.z), line: { color: RUMBO_COLORS.mictlanpa, width: 5.5 } }
-        ];
-        const tracerTrace = {
-            type: 'scatter3d',
-            x: [initialPt.x], y: [initialPt.y], z: [initialPt.z],
-            mode: 'markers+text',
-            marker: { size: 10, color: '#EF4444', symbol: 'circle', line: { color: '#FFFFFF', width: 1.5 } },
-            text: [currentRepresentation === 'numeros' ? `(${initialMeta.q},${initialMeta.r})` : `${initialMeta.numeral}-${initialMeta.symName}`],
-            textposition: 'top center',
-            textfont: { color: '#022249ff', size: currentRepresentation === 'numeros' ? 28 : 16, family: 'Arial, sans-serif' },
-            name: 'Generador Activo',
-            hoverinfo: 'skip'
-        };
-        return [surfaceTrace, ...categoryTraces, ...trailTraces, tracerTrace];
-    }, []);
+    }), [labelsVisibility, currentRepresentation]);
+    const initialSegments = getRumboSegments(currentDayRef.current);
+    const initialPt = toroData.trajectory[currentDayRef.current - 1] || toroData.trajectory[0];
+    const initialMeta = toroData.points[initialPt.n];
+    const trailTraces = [
+        { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Oriente', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.tlahuiztlanpa.map(s => s.x), y: initialSegments.tlahuiztlanpa.map(s => s.y), z: initialSegments.tlahuiztlanpa.map(s => s.z), line: { color: RUMBO_COLORS.tlahuiztlanpa, width: 5.5 } },
+        { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Sur', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.huitztlanpa.map(s => s.x), y: initialSegments.huitztlanpa.map(s => s.y), z: initialSegments.huitztlanpa.map(s => s.z), line: { color: RUMBO_COLORS.huitztlanpa, width: 5.5 } },
+        { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Poniente', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.cihuatlanpa.map(s => s.x), y: initialSegments.cihuatlanpa.map(s => s.y), z: initialSegments.cihuatlanpa.map(s => s.z), line: { color: RUMBO_COLORS.cihuatlanpa, width: 5.5 } },
+        { type: 'scatter3d', mode: 'lines', name: 'Trayectoria Norte', hoverinfo: 'skip', opacity: 1.0, x: initialSegments.mictlanpa.map(s => s.x), y: initialSegments.mictlanpa.map(s => s.y), z: initialSegments.mictlanpa.map(s => s.z), line: { color: RUMBO_COLORS.mictlanpa, width: 5.5 } }
+    ];
+    const tracerTrace = {
+        type: 'scatter3d',
+        x: [initialPt.x], y: [initialPt.y], z: [initialPt.z],
+        mode: 'markers+text',
+        marker: { size: 10, color: '#EF4444', symbol: 'circle', line: { color: '#FFFFFF', width: 1.5 } },
+        text: [currentRepresentation === 'numeros' ? `(${initialMeta.q},${initialMeta.r})` : `${initialMeta.numeral}-${initialMeta.symName}`],
+        textposition: 'top center',
+        textfont: { color: '#022249ff', size: currentRepresentation === 'numeros' ? 28 : 16, family: 'Arial, sans-serif' },
+        name: 'Generador Activo',
+        hoverinfo: 'skip'
+    };
     const toggleLabelsRepresentation = (mode) => {
         setCurrentRepresentation(mode);
         const plotDiv = plotRef.current?.el;
@@ -406,6 +480,10 @@ const Toro = () => {
     const updatePlaySpeed = (val) => {
         const newSpeed = parseInt(val);
         setSpeed(newSpeed);
+        if (isAnimatingRef.current) {
+            clearInterval(animationIntervalRef.current);
+            animationIntervalRef.current = setInterval(runFrameStep, newSpeed);
+        }
     };
     return (
         <div id="app-container" style={{ display: 'flex', width: '100vw', height: '100vh', backgroundColor: isDark ? '#0F172A' : '#F8FAFC', color: isDark ? '#F8FAFC' : '#0F172A', fontFamily: 'Arial, sans-serif', overflow: 'hidden', transition: 'background-color 0.3s ease, color 0.3s ease' }}>
@@ -432,12 +510,13 @@ const Toro = () => {
                 </div>
                 <Plot
                     ref={plotRef}
-                    data={plotData}
+                    data={[surfaceTrace, ...categoryTraces, ...trailTraces, tracerTrace]}
                     layout={layout}
                     config={{
                         responsive: true,
                         displayModeBar: true,
                         displaylogo: false,
+                        plotGlPixelRatio: 1,
                         modeBarButtonsToAdd: ['orbitRotation', 'turntableRotation', 'pan3d', 'zoom3d', 'resetCameraDefault']
                     }}
                     style={{ width: '100%', height: '100%' }}

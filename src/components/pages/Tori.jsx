@@ -2,30 +2,33 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import Plotly from 'plotly.js-dist-min';
 import _reactPlotly from 'react-plotly.js';
 import createPlotlyComponent from 'react-plotly.js/factory';
-import fractalData from '../data/fractalData.json';
+import toriData from '../data/toriData.json';
 import toroData from '../data/toroData.json';
 import MenuLat from './MenuLat';
 import { useTheme } from '../../context/ThemeContext';
 import {
     getImagePath,
-    FRACTAL_RUMBO_COLORS,
-    FRACTAL_TRACE_KEYS,
-    buildFractalCatContainers,
-    buildFractalSegmentCache,
-    buildFractalToroRings,
-    buildFractalOuterTorus,
+    TORI_RUMBO_COLORS,
+    TORI_TRACE_KEYS,
+    buildToriCatContainers,
+    buildToriSegmentCache,
+    buildToriToroRings,
+    buildToriOuterTorus,
     buildActiveToroHighlight,
     obtenerDiaRitual,
     obtenerDiaRitualCaso,
     convertirTonalli,
     convertirTonalliMeza,
     tonalliSimbolos,
-    getFractalPointMeta,
-    buildFractalMezaLabelsMatrix,
+    getToriPointMeta,
+    buildToriMezaLabelsMatrix,
     getNemontemiProgress,
-    getNemontemiFractalDay,
+    getNemontemiToriDay,
     buildNemontemiToroSurface,
-    buildNemontemiLabelsPayload
+    buildNemontemiLabelsPayload,
+    syncPlotlySceneView,
+    getToriBadgeStyle,
+    buildToriTargetOverride
 } from '../funtions/funtions';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
@@ -35,22 +38,22 @@ const Plot = typeof createPlotlyComponent === 'function'
     : PlotComponent;
 
 // Precalcular contenedores de puntos
-const catContainers = buildFractalCatContainers(fractalData);
+const catContainers = buildToriCatContainers(toriData);
 
-const Fractal = () => {
+const Tori = () => {
     const { theme } = useTheme();
     const isDark = theme === 'dark';
 
-    // Caché incremental creado solo mientras FRACTAL está montado (se libera al cambiar de sección)
-    const segmentCache = useMemo(() => buildFractalSegmentCache(fractalData), []);
+    // Caché incremental creado solo mientras TORI está montado (se libera al cambiar de sección)
+    const segmentCache = useMemo(() => buildToriSegmentCache(toriData), []);
 
     // Estados requeridos
     const [currentRepresentation, setCurrentRepresentation] = useState('imagenes'); // por default
     const [followMode, setFollowMode] = useState('trayectoria'); // por default
-    const [speed, setSpeed] = useState(150);
+    const [speed, setSpeed] = useState(60);
     const [currentDay, setCurrentDay] = useState(1);
     const [activeDayData, setActiveDayData] = useState(() => {
-        const data = fractalData.points['1'];
+        const data = toriData.points['1'];
         return data ? { day: 1, ...data } : null;
     });
 
@@ -58,7 +61,7 @@ const Fractal = () => {
     const plotAreaRef = useRef(null);
     const followModeRef = useRef('trayectoria');
     const representationRef = useRef('imagenes');
-    const speedRef = useRef(150);
+    const speedRef = useRef(60);
     const [labelsVisibility, setLabelsVisibility] = useState('none');
     const [fechaInput, setFechaInput] = useState('2026-03-12');
     const [horaInput, setHoraInput] = useState('');
@@ -66,6 +69,7 @@ const Fractal = () => {
     const currentDayRef = useRef(1);
     const isAnimatingRef = useRef(false);
     const animationFrameIdRef = useRef(null);
+    const animationIntervalRef = useRef(null);
     const lastFrameTimeRef = useRef(0);
     const isUserInteractingRef = useRef(false);
     const lastToroRef = useRef(1);
@@ -98,53 +102,11 @@ const Fractal = () => {
         center: { x: 0, y: 0, z: 0 }
     }), []);
 
-    const syncSceneViewToLayout = (el, viewRef = savedSceneViewRef) => {
-        const sceneObj = el?._fullLayout?.scene?._scene;
-        if (!sceneObj) return null;
-
-        if (sceneObj.camera?.view?.lastT && sceneObj.camera?.view?.flush) {
-            sceneObj.camera.view.flush(sceneObj.camera.view.lastT());
-        }
-
-        const liveCam = sceneObj.getCamera?.();
-        const liveAsp = sceneObj.glplot?.getAspectratio?.();
-
-        if (liveCam && el.layout?.scene) {
-            const camCopy = {
-                up: { x: liveCam.up.x, y: liveCam.up.y, z: liveCam.up.z },
-                center: { x: liveCam.center.x, y: liveCam.center.y, z: liveCam.center.z },
-                eye: { x: liveCam.eye.x, y: liveCam.eye.y, z: liveCam.eye.z },
-                projection: { type: liveCam.projection?.type || 'perspective' }
-            };
-            el.layout.scene.camera = camCopy;
-            if (el._fullLayout?.scene) {
-                el._fullLayout.scene.camera = {
-                    up: { ...camCopy.up },
-                    center: { ...camCopy.center },
-                    eye: { ...camCopy.eye },
-                    projection: { ...camCopy.projection }
-                };
-            }
-            viewRef.current.camera = camCopy;
-        }
-
-        if (liveAsp && el.layout?.scene) {
-            const aspCopy = { x: liveAsp.x, y: liveAsp.y, z: liveAsp.z };
-            el.layout.scene.aspectmode = 'manual';
-            el.layout.scene.aspectratio = aspCopy;
-            if (el._fullLayout?.scene) {
-                el._fullLayout.scene.aspectmode = 'manual';
-                el._fullLayout.scene.aspectratio = { ...aspCopy };
-            }
-            viewRef.current.aspectratio = aspCopy;
-        }
-
-        return viewRef.current;
-    };
+    const syncSceneViewToLayout = (el, viewRef = savedSceneViewRef) => syncPlotlySceneView(el, viewRef);
 
     const getPointMeta = (day, useMeza = mezaModeRef.current) => {
-        return getFractalPointMeta(
-            fractalData,
+        return getToriPointMeta(
+            toriData,
             day,
             useMeza,
             targetDateOverrideRef.current,
@@ -163,7 +125,7 @@ const Fractal = () => {
             : [9, 9, 11, 11, 11, 11, 11, 11];
 
         if (!useMeza) {
-            const textMatrix = FRACTAL_TRACE_KEYS.map((key) =>
+            const textMatrix = TORI_TRACE_KEYS.map((key) =>
                 catContainers[key][mode === 'numeros' ? 'text_num' : 'text_img']
             );
             const restyleObj = {
@@ -171,15 +133,15 @@ const Fractal = () => {
                 'textfont.size': fontSizes
             };
             if (includeHover) {
-                restyleObj.hovertext = FRACTAL_TRACE_KEYS.map((key) => catContainers[key].hover);
+                restyleObj.hovertext = TORI_TRACE_KEYS.map((key) => catContainers[key].hover);
             }
             Plotly.restyle(plotDiv, restyleObj, [2, 3, 4, 5, 6, 7, 8, 9]);
             return;
         }
 
-        const { textMatrix, hoverMatrix } = buildFractalMezaLabelsMatrix(
+        const { textMatrix, hoverMatrix } = buildToriMezaLabelsMatrix(
             catContainers,
-            fractalData,
+            toriData,
             mode,
             targetDateOverrideRef.current,
             includeHover
@@ -203,7 +165,7 @@ const Fractal = () => {
         }
         const { texts, hovers } = buildNemontemiLabelsPayload(
             toroData,
-            fractalData,
+            toriData,
             mode,
             useMeza,
             targetDateOverrideRef.current
@@ -223,6 +185,12 @@ const Fractal = () => {
         }
     };
 
+    const nemLineCoords = useMemo(() => ({
+        x: toroData.trajectory.map((p) => p.x),
+        y: toroData.trajectory.map((p) => p.y),
+        z: toroData.trajectory.map((p) => p.z)
+    }), []);
+
     const updateNemontemiToroProgress = (targetDay) => {
         const nemCount = getNemontemiProgress(targetDay);
         if (nemCount === lastNemontemiCountRef.current) return;
@@ -230,9 +198,6 @@ const Fractal = () => {
 
         const nemDiv = nemPlotRef.current?.el;
         if (!nemDiv) return;
-        if (nemHasInteractedCameraRef.current && !nemIsInteractingRef.current) {
-            syncSceneViewToLayout(nemDiv, nemSavedViewRef);
-        }
 
         if (nemCount <= 0) {
             Plotly.restyle(nemDiv, {
@@ -244,13 +209,12 @@ const Fractal = () => {
             return;
         }
 
-        const slice = toroData.trajectory.slice(0, nemCount);
-        const lineX = slice.map((p) => p.x);
-        const lineY = slice.map((p) => p.y);
-        const lineZ = slice.map((p) => p.z);
-        const headPt = slice[nemCount - 1];
-        const fractalDay = getNemontemiFractalDay(nemCount);
-        const ptMeta = getPointMeta(fractalDay);
+        const lineX = nemLineCoords.x.slice(0, nemCount);
+        const lineY = nemLineCoords.y.slice(0, nemCount);
+        const lineZ = nemLineCoords.z.slice(0, nemCount);
+        const headPt = toroData.trajectory[nemCount - 1];
+        const toriDay = getNemontemiToriDay(nemCount);
+        const ptMeta = getPointMeta(toriDay);
         const headText = ptMeta
             ? (representationRef.current === 'numeros' ? `(${ptMeta.q},${ptMeta.r})` : `${ptMeta.numeral}-${ptMeta.symName}`)
             : '';
@@ -274,7 +238,7 @@ const Fractal = () => {
 
     // Configuración de la escena 3D en perspectiva toroidal centrada
     const layout = useMemo(() => ({
-        uirevision: 'fractal-view',
+        uirevision: 'tori-view',
         paper_bgcolor: isDark ? '#0F172A' : '#F8FAFC',
         plot_bgcolor: isDark ? '#0F172A' : '#F8FAFC',
         margin: { l: 0, r: 0, b: 0, t: 0 },
@@ -284,7 +248,7 @@ const Fractal = () => {
             zaxis: { visible: false, showgrid: false, zeroline: false },
             bgcolor: isDark ? '#0B1120' : '#FFFFFF',
             aspectmode: 'data',
-            uirevision: 'fractal-view',
+            uirevision: 'tori-view',
             camera: {
                 projection: { type: 'perspective' },
                 eye: { x: 1.45, y: 1.45, z: 1.55 },
@@ -364,8 +328,8 @@ const Fractal = () => {
 
     // Precarga de imágenes de glifos y numerales
     useEffect(() => {
-        Object.keys(fractalData.points).slice(0, 260).forEach((key) => {
-            const data = fractalData.points[key];
+        Object.keys(toriData.points).slice(0, 260).forEach((key) => {
+            const data = toriData.points[key];
             if (data.symFile) {
                 const symImg = new Image();
                 symImg.src = getImagePath(data.symFile);
@@ -409,6 +373,7 @@ const Fractal = () => {
             cleanupPlotDiv(nemPlotRef.current?.el);
 
             if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
+            if (animationIntervalRef.current) clearInterval(animationIntervalRef.current);
         };
     }, []);
 
@@ -455,11 +420,11 @@ const Fractal = () => {
     }, []);
 
     // Actualización de escena por frame (ultra-optimizada con caché de segmentos)
-    const applyDayUpdate = (targetDay) => {
+    const applyDayUpdate = (targetDay, useReact = false) => {
         const plotDiv = plotRef.current?.el;
         if (!plotDiv) return;
 
-        const currentPt = fractalData.trajectory[targetDay - 1];
+        const currentPt = toriData.trajectory[targetDay - 1];
         if (!currentPt) return;
 
         const ptMeta = getPointMeta(currentPt.n);
@@ -481,26 +446,40 @@ const Fractal = () => {
         const segY_nemon = segmentCache.flat.nemontemi.y.slice(0, c.nemontemi);
         const segZ_nemon = segmentCache.flat.nemontemi.z.slice(0, c.nemontemi);
 
-        // Conservar ángulo y zoom actuales antes de actualizar trazas
-        if (hasUserInteractedCameraRef.current && !isUserInteractingRef.current) {
+        // Conservar ángulo y zoom actuales solo en saltos manuales (evita flush WebGL en cada frame)
+        if (useReact && hasUserInteractedCameraRef.current && !isUserInteractingRef.current) {
             syncSceneViewToLayout(plotDiv);
         }
 
-        // Actualizar segmentos de trayectoria (10: impar, 11: par, 12: nemontemi) y Generador Activo (13)
-        Plotly.restyle(plotDiv, {
-            x: [segX_impar, segX_par, segX_nemon, [currentPt.x]],
-            y: [segY_impar, segY_par, segY_nemon, [currentPt.y]],
-            z: [segZ_impar, segZ_par, segZ_nemon, [currentPt.z]],
-            text: [null, null, null, [textLabel]],
-            'textfont.size': [null, null, null, [representationRef.current === 'numeros' ? 18 : 13]],
-            'marker.color': [
-                null, null, null,
-                [ptMeta.classKey === 'nemontemi'
-                    ? '#9333EA'
-                    : '#EF4444'
-                ]
-            ]
-        }, [10, 11, 12, 13]);
+        const tracerColor = ptMeta.classKey === 'nemontemi' ? '#9333EA' : '#EF4444';
+        const tracerFontSize = representationRef.current === 'numeros' ? 18 : 13;
+
+        if (useReact && plotDiv.data) {
+            const updatedData = [...plotDiv.data];
+            updatedData[10] = { ...updatedData[10], x: segX_impar, y: segY_impar, z: segZ_impar };
+            updatedData[11] = { ...updatedData[11], x: segX_par, y: segY_par, z: segZ_par };
+            updatedData[12] = { ...updatedData[12], x: segX_nemon, y: segY_nemon, z: segZ_nemon };
+            updatedData[13] = {
+                ...updatedData[13],
+                x: [currentPt.x],
+                y: [currentPt.y],
+                z: [currentPt.z],
+                text: [textLabel],
+                textfont: { ...updatedData[13].textfont, size: tracerFontSize },
+                marker: { ...updatedData[13].marker, color: tracerColor }
+            };
+            Plotly.react(plotDiv, updatedData, layoutRef.current);
+        } else {
+            // Actualizar segmentos de trayectoria (10: impar, 11: par, 12: nemontemi) y Generador Activo (13)
+            Plotly.restyle(plotDiv, {
+                x: [segX_impar, segX_par, segX_nemon, [currentPt.x]],
+                y: [segY_impar, segY_par, segY_nemon, [currentPt.y]],
+                z: [segZ_impar, segZ_par, segZ_nemon, [currentPt.z]],
+                text: [null, null, null, [textLabel]],
+                'textfont.size': [null, null, null, [tracerFontSize]],
+                'marker.color': [null, null, null, [tracerColor]]
+            }, [10, 11, 12, 13]);
+        }
 
         if (followModeRef.current === 'trayectoria') {
             updateSidebar(targetDay);
@@ -538,7 +517,7 @@ const Fractal = () => {
 
         if (elapsed >= speedRef.current) {
             lastFrameTimeRef.current = timestamp;
-            const totalPoints = fractalData.trajectory.length;
+            const totalPoints = toriData.trajectory.length;
             const stopDay = targetStopDayRef.current !== null
                 ? Math.min(totalPoints, targetStopDayRef.current)
                 : totalPoints;
@@ -588,6 +567,10 @@ const Fractal = () => {
             cancelAnimationFrame(animationFrameIdRef.current);
             animationFrameIdRef.current = null;
         }
+        if (animationIntervalRef.current) {
+            clearInterval(animationIntervalRef.current);
+            animationIntervalRef.current = null;
+        }
     };
 
     const handleReset = () => {
@@ -623,7 +606,7 @@ const Fractal = () => {
 
         if (!res || !res.day) return;
 
-        const totalPoints = fractalData.trajectory.length;
+        const totalPoints = toriData.trajectory.length;
         const targetDay = Math.max(1, Math.min(totalPoints, res.day));
 
         const plotDiv = plotRef.current?.el;
@@ -633,18 +616,7 @@ const Fractal = () => {
             const tonalliMeza = convertirTonalliMeza(fechaInput, horaInput);
             const numVal = parseInt(tonalliMeza?.numeroT?.español, 10);
             const symIdx = tonalliSimbolos.findIndex((s) => s.image === tonalliMeza?.signoT?.image);
-            targetDateOverrideRef.current = (!isNaN(numVal) && symIdx !== -1)
-                ? {
-                    day: targetDay,
-                    meta: {
-                        q: numVal % 13,
-                        r: (symIdx + 1) % 20,
-                        numeral: numVal,
-                        symName: tonalliSimbolos[symIdx].image.replace('.png', ''),
-                        symFile: tonalliSimbolos[symIdx].image
-                    }
-                }
-                : null;
+            targetDateOverrideRef.current = buildToriTargetOverride(targetDay, numVal, symIdx);
             casoBaseRef.current = null;
             mezaModeRef.current = true;
             if (!wasMeza) {
@@ -657,18 +629,7 @@ const Fractal = () => {
             const tonalliCaso = !isNaN(dateObj.getTime()) ? convertirTonalli(dateObj) : null;
             const numVal = parseInt(tonalliCaso?.numero?.español, 10);
             const symIdx = tonalliSimbolos.findIndex((s) => s.image === tonalliCaso?.simbolo?.image);
-            targetDateOverrideRef.current = (!isNaN(numVal) && symIdx !== -1)
-                ? {
-                    day: targetDay,
-                    meta: {
-                        q: numVal % 13,
-                        r: (symIdx + 1) % 20,
-                        numeral: numVal,
-                        symName: tonalliSimbolos[symIdx].image.replace('.png', ''),
-                        symFile: tonalliSimbolos[symIdx].image
-                    }
-                }
-                : null;
+            targetDateOverrideRef.current = buildToriTargetOverride(targetDay, numVal, symIdx);
             casoBaseRef.current = (!isNaN(numVal) && symIdx !== -1)
                 ? { baseDay: targetDay, numeral0: numVal, symIdx0: symIdx }
                 : null;
@@ -685,16 +646,16 @@ const Fractal = () => {
             day: targetDay
         });
 
-        // Mostrar directamente la trayectoria completa desde el día 1 hasta targetDay (Fractal + Toro Nemontemi)
+        // Mostrar directamente la trayectoria completa desde el día 1 hasta targetDay (Tori + Toro Nemontemi)
         currentDayRef.current = targetDay;
         applyDayUpdate(targetDay);
         updateSidebar(targetDay);
     };
 
     const handleGoToDay = (dayNum) => {
-        const clampedDay = Math.max(1, Math.min(fractalData.trajectory.length, parseInt(dayNum) || 1));
+        const clampedDay = Math.max(1, Math.min(toriData.trajectory.length, parseInt(dayNum) || 1));
         currentDayRef.current = clampedDay;
-        applyDayUpdate(clampedDay);
+        applyDayUpdate(clampedDay, true);
         updateSidebar(clampedDay);
     };
 
@@ -704,8 +665,8 @@ const Fractal = () => {
     };
 
     const handleJumpNextNemontemi = () => {
-        for (let d = currentDayRef.current + 1; d <= fractalData.trajectory.length; d++) {
-            if (fractalData.points[d]?.classKey === 'nemontemi') {
+        for (let d = currentDayRef.current + 1; d <= toriData.trajectory.length; d++) {
+            if (toriData.points[d]?.classKey === 'nemontemi') {
                 handleGoToDay(d);
                 return;
             }
@@ -714,8 +675,8 @@ const Fractal = () => {
     };
 
     const handleJumpNextInicioAnio = () => {
-        for (let d = currentDayRef.current + 1; d <= fractalData.trajectory.length; d++) {
-            if (fractalData.points[d]?.isInicioAnio && d > 1) {
+        for (let d = currentDayRef.current + 1; d <= toriData.trajectory.length; d++) {
+            if (toriData.points[d]?.isInicioAnio && d > 1) {
                 handleGoToDay(d);
                 return;
             }
@@ -725,8 +686,8 @@ const Fractal = () => {
 
     // Eventos de Plotly (se enlazan una sola vez al inicializar para no interferir con herramientas de cámara)
     const bindPlotlyEvents = (el) => {
-        if (!el || el._FRACTALEventsBound) return;
-        el._FRACTALEventsBound = true;
+        if (!el || el._TORIEventsBound) return;
+        el._TORIEventsBound = true;
 
         el.on('plotly_hover', (data) => {
             if (followModeRef.current === 'cursor' && !isAnimatingRef.current) {
@@ -858,17 +819,15 @@ const Fractal = () => {
     };
 
     // Trazas estáticas de categorías para los 18,980 puntos (Puntos más pequeños y ligeros)
-    const categoryTraces = useMemo(() => FRACTAL_TRACE_KEYS.map((cat_key) => {
+    const categoryTraces = useMemo(() => TORI_TRACE_KEYS.map((cat_key) => {
         const cat = catContainers[cat_key];
         const isBase = cat_key === 'base';
 
         // Para 'base' usamos solo 'markers' para ahorrar miles de text nodes WebGL
-        const traceMode = (isBase && labelsVisibility !== 'all') ? 'markers' : 'markers+text';
+        const traceMode = isBase ? 'markers' : 'markers+text';
 
         let textColor = 'rgba(0,0,0,0)';
-        if (labelsVisibility === 'all') {
-            textColor = isDark ? '#E2E8F0' : '#334155';
-        } else if (labelsVisibility === 'highlights') {
+        if (labelsVisibility === 'highlights') {
             textColor = ['base', 'familia_q_1'].includes(cat_key)
                 ? 'rgba(0,0,0,0)'
                 : (isDark ? '#F8FAFC' : '#1E293B');
@@ -902,35 +861,36 @@ const Fractal = () => {
             customdata: cat.n,
             name: cat.name
         };
-    }), []);
+    }), [labelsVisibility, currentRepresentation, isDark]);
 
     // Segmentos iniciales de trayectoria activa (usando caché)
-    const initialSegments = useMemo(() => {
-        const c = segmentCache.counts[currentDayRef.current] || segmentCache.counts[1];
-        return {
-            toro_impar: {
-                x: segmentCache.flat.toro_impar.x.slice(0, c.toro_impar),
-                y: segmentCache.flat.toro_impar.y.slice(0, c.toro_impar),
-                z: segmentCache.flat.toro_impar.z.slice(0, c.toro_impar)
-            },
-            toro_par: {
-                x: segmentCache.flat.toro_par.x.slice(0, c.toro_par),
-                y: segmentCache.flat.toro_par.y.slice(0, c.toro_par),
-                z: segmentCache.flat.toro_par.z.slice(0, c.toro_par)
-            },
-            nemontemi: {
-                x: segmentCache.flat.nemontemi.x.slice(0, c.nemontemi),
-                y: segmentCache.flat.nemontemi.y.slice(0, c.nemontemi),
-                z: segmentCache.flat.nemontemi.z.slice(0, c.nemontemi)
-            }
-        };
-    }, []);
-    const initialPt = fractalData.trajectory[currentDayRef.current - 1] || fractalData.trajectory[0];
-    const initialMeta = fractalData.points[initialPt.n];
+    const cInit = segmentCache.counts[currentDayRef.current] || segmentCache.counts[1];
+    const initialSegments = {
+        toro_impar: {
+            x: segmentCache.flat.toro_impar.x.slice(0, cInit.toro_impar),
+            y: segmentCache.flat.toro_impar.y.slice(0, cInit.toro_impar),
+            z: segmentCache.flat.toro_impar.z.slice(0, cInit.toro_impar)
+        },
+        toro_par: {
+            x: segmentCache.flat.toro_par.x.slice(0, cInit.toro_par),
+            y: segmentCache.flat.toro_par.y.slice(0, cInit.toro_par),
+            z: segmentCache.flat.toro_par.z.slice(0, cInit.toro_par)
+        },
+        nemontemi: {
+            x: segmentCache.flat.nemontemi.x.slice(0, cInit.nemontemi),
+            y: segmentCache.flat.nemontemi.y.slice(0, cInit.nemontemi),
+            z: segmentCache.flat.nemontemi.z.slice(0, cInit.nemontemi)
+        }
+    };
+    const initialPt = toriData.trajectory[currentDayRef.current - 1] || toriData.trajectory[0];
+    const initialMeta = toriData.points[initialPt.n];
 
     const activeToroHighlightTrace = useMemo(() => buildActiveToroHighlight(1, 24.0, 3.0, 0.85), []);
+    const ringsTrace = useMemo(() => buildToriToroRings(73, 24.0, 3.0, 0.85), []);
+    const outerTorusTrace = useMemo(() => buildToriOuterTorus(24.0, 3.85), []);
 
     // Líneas de trayectoria alternadas por toro (impar: gris claro, par: gris oscuro, nemontemi: morado)
+    // Memorizado con [categoryTraces] para no reconstruir 18,980 puntos ni 73 toros en cada frame de animación
     const plotData = useMemo(() => {
         const trailTraces = [
             {
@@ -981,9 +941,6 @@ const Fractal = () => {
             hoverinfo: 'skip'
         };
 
-        const ringsTrace = buildFractalToroRings(73, 24.0, 3.0, 0.85);
-        const outerTorusTrace = buildFractalOuterTorus(24.0, 3.85);
-
         return [
             ringsTrace,
             activeToroHighlightTrace,
@@ -992,12 +949,13 @@ const Fractal = () => {
             tracerTrace,
             outerTorusTrace
         ];
-    }, []);
+    }, [categoryTraces]);
 
     const plotConfig = useMemo(() => ({
         responsive: true,
         displayModeBar: true,
         displaylogo: false,
+        plotGlPixelRatio: 1,
         modeBarButtonsToAdd: ['orbitRotation', 'turntableRotation', 'pan3d', 'zoom3d', 'resetCameraDefault']
     }), []);
 
@@ -1154,7 +1112,7 @@ const Fractal = () => {
         const surface = buildNemontemiToroSurface();
         const { texts, hovers } = buildNemontemiLabelsPayload(
             toroData,
-            fractalData,
+            toriData,
             currentRepresentation,
             false,
             null
@@ -1247,7 +1205,7 @@ const Fractal = () => {
         if (plotDiv) {
             applyCategoryTraceLabels(plotDiv, mode, mezaModeRef.current, false);
 
-            const currentPtData = fractalData.trajectory[currentDayRef.current - 1];
+            const currentPtData = toriData.trajectory[currentDayRef.current - 1];
             if (currentPtData) {
                 const currentMeta = getPointMeta(currentPtData.n);
                 if (currentMeta) {
@@ -1294,36 +1252,16 @@ const Fractal = () => {
                 mode: ['markers', 'markers+text', 'markers+text', 'markers+text', 'markers+text', 'markers+text', 'markers+text', 'markers+text'],
                 'textfont.color': colorsArray
             }, targetIndices);
-        } else if (visibilityMode === 'all') {
-            Plotly.restyle(plotDiv, {
-                mode: 'markers+text',
-                'textfont.color': isDark ? '#E2E8F0' : '#334155'
-            }, targetIndices);
         }
     };
 
     const updatePlaySpeed = (val) => {
-        setSpeed(parseInt(val));
+        const newSpeed = parseInt(val);
+        speedRef.current = newSpeed;
+        setSpeed(newSpeed);
     };
 
-    const getBadgeStyle = (meta) => {
-        if (!meta) return { bg: '#E2E8F0', color: '#0F172A' };
-        if (meta.classKey === 'nemontemi') {
-            return { bg: FRACTAL_RUMBO_COLORS.nemontemi, color: '#FFFFFF' };
-        }
-        if (meta.classKey === 'inicio_anio') {
-            return { bg: FRACTAL_RUMBO_COLORS.inicio_anio, color: '#FFFFFF' };
-        }
-        if (meta.classKey === 'familia_q_1') {
-            return { bg: '#00CEC9', color: '#0F172A' };
-        }
-        if (FRACTAL_RUMBO_COLORS[meta.classKey]) {
-            return { bg: FRACTAL_RUMBO_COLORS[meta.classKey], color: '#0F172A' };
-        }
-        return { bg: isDark ? '#334155' : '#CBD5E1', color: isDark ? '#F8FAFC' : '#334155' };
-    };
-
-    const badgeStyle = getBadgeStyle(activeDayData);
+    const badgeStyle = getToriBadgeStyle(activeDayData, isDark);
 
     return (
         <div style={{
@@ -1388,6 +1326,7 @@ const Fractal = () => {
                     config={plotConfig}
                     style={plotStyle}
                     onInitialized={handlePlotReady}
+                    onUpdate={handlePlotReady}
                 />
 
                 {/* Línea de Avance del Día Actual (n) - Barra interactiva inferior */}
@@ -1438,7 +1377,7 @@ const Fractal = () => {
                                 onClick={handleJumpNextNemontemi}
                                 title="Saltar al próximo período Nemontemi (5 días morados)"
                                 style={{
-                                    backgroundColor: FRACTAL_RUMBO_COLORS.nemontemi,
+                                    backgroundColor: TORI_RUMBO_COLORS.nemontemi,
                                     color: '#FFF',
                                     border: 'none',
                                     borderRadius: '6px',
@@ -1454,7 +1393,7 @@ const Fractal = () => {
                                 onClick={handleJumpNextInicioAnio}
                                 title="Saltar al próximo inicio de año de 365 días (café)"
                                 style={{
-                                    backgroundColor: FRACTAL_RUMBO_COLORS.inicio_anio,
+                                    backgroundColor: TORI_RUMBO_COLORS.inicio_anio,
                                     color: '#FFF',
                                     border: 'none',
                                     borderRadius: '6px',
@@ -1552,7 +1491,7 @@ const Fractal = () => {
                 </div>
             </div>
 
-            {/* Menú Lateral del lado derecho de FRACTAL interactivo */}
+            {/* Menú Lateral del lado derecho de TORI interactivo */}
             <div id="sidebar" style={{
                 width: '24%',
                 minWidth: '290px',
@@ -1597,7 +1536,7 @@ const Fractal = () => {
                         textTransform: 'uppercase',
                         marginTop: '2px'
                     }}>
-                        FRACTAL Tórico 3D · Toro de 73 Toros × 260 Días = 52 Años
+                        TORI Tórico 3D · Toro de 73 Toros × 260 Días = 52 Años
                     </div>
                 </div>
 
@@ -2108,9 +2047,9 @@ const Fractal = () => {
                         </div>
                         <input
                             type="range"
-                            min="20"
+                            min="10"
                             max="800"
-                            step="20"
+                            step="10"
                             value={speed}
                             onChange={(e) => updatePlaySpeed(e.target.value)}
                             style={{ width: '100%', cursor: 'pointer', accentColor: isDark ? '#38BDF8' : '#2563EB' }}
@@ -2166,24 +2105,6 @@ const Fractal = () => {
                         >
                             • Mostrar Solo Destacados (Rumbos / Nemontemi)
                         </button>
-                        <button
-                            onClick={() => toggleLabelsVisibility('all')}
-                            style={{
-                                width: '100%',
-                                padding: 'clamp(4px, 0.7vh, 6px)',
-                                fontSize: 'clamp(9px, 1.1vh, 11px)',
-                                fontWeight: 600,
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                textAlign: 'left',
-                                backgroundColor: labelsVisibility === 'all' ? (isDark ? '#2563EB' : '#1D4ED8') : (isDark ? '#0F172A' : '#F1F5F9'),
-                                color: labelsVisibility === 'all' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
-                                transition: 'all 0.3s ease'
-                            }}
-                        >
-                            • Mostrar Todas
-                        </button>
                     </div>
                 </div>
 
@@ -2198,22 +2119,22 @@ const Fractal = () => {
                     borderTop: isDark ? '1px solid #334155' : '1px solid #E2E8F0'
                 }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.tlahuiztlanpa }}></span> Oriente
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.tlahuiztlanpa }}></span> Oriente
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.huitztlanpa }}></span> Sur
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.huitztlanpa }}></span> Sur
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.cihuatlanpa }}></span> Poniente
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.cihuatlanpa }}></span> Poniente
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.mictlanpa }}></span> Norte
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.mictlanpa }}></span> Norte
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.nemontemi }}></span> Nemontemi
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.nemontemi }}></span> Nemontemi
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: FRACTAL_RUMBO_COLORS.inicio_anio }}></span> Inicio Año
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.inicio_anio }}></span> Inicio Año
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#94A3B8' }}></span> Día Regular
@@ -2351,4 +2272,4 @@ const Fractal = () => {
     );
 };
 
-export default Fractal;
+export default Tori;
