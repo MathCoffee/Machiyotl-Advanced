@@ -36,6 +36,7 @@ const PlotComponent = _reactPlotly.default || _reactPlotly;
 const Plot = typeof createPlotlyComponent === 'function'
     ? createPlotlyComponent(Plotly)
     : PlotComponent;
+const MemoPlot = React.memo(React.forwardRef((props, ref) => <Plot ref={ref} {...props} />));
 
 // Precalcular contenedores de puntos
 const catContainers = buildToriCatContainers(toriData);
@@ -1284,875 +1285,865 @@ const Tori = () => {
                 overflow: 'hidden',
                 transition: 'background-color 0.3s ease, color 0.3s ease'
             }}>
-            {/* Menú de Navegación Lateral Desplegable */}
-            <MenuLat />
+                {/* Menú de Navegación Lateral Desplegable */}
+                <MenuLat />
 
-            {/* Área Principal del Gráfico 3D Plotly */}
-            <div id="plot-area" ref={plotAreaRef} style={{
-                flex: 1,
-                height: '100%',
-                position: 'relative',
-                backgroundColor: isDark ? '#0B1120' : '#F8FAFC'
-            }}>
-                {/* Texto descriptivo de herramientas 3D situado a la izquierda (al lado del menú), dejando libre la esquina superior derecha */}
-                <div style={{
-                    position: 'absolute',
-                    top: '12px',
-                    left: '68px',
-                    zIndex: 10,
-                    fontSize: '11px',
-                    color: isDark ? '#94A3B8' : '#64748B',
-                    fontWeight: '400',
-                    pointerEvents: 'none',
-                    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(248, 250, 252, 0.85)',
-                    backdropFilter: 'blur(4px)',
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.06)'
+                {/* Área Principal del Gráfico 3D Plotly */}
+                <div id="plot-area" ref={plotAreaRef} style={{
+                    flex: 1,
+                    height: '100%',
+                    position: 'relative',
+                    backgroundColor: isDark ? '#0B1120' : '#F8FAFC'
                 }}>
-                    <span style={{ color: '#2563EB', fontWeight: 'bold' }}>🛈</span>
-                    Usa las herramientas de cámara 3D situadas a la derecha para rotar, orbitar y hacer zoom cuando el gráfico esté en pausa.
-                </div>
-
-                {/* Gráfico 3D Plotly */}
-                <Plot
-                    ref={plotRef}
-                    data={plotData}
-                    layout={layout}
-                    config={plotConfig}
-                    style={plotStyle}
-                    onInitialized={handlePlotReady}
-                    onUpdate={handlePlotReady}
-                />
-
-                {/* Línea de Avance del Día Actual (n) - Barra interactiva inferior */}
-                <div style={{
-                    position: 'absolute',
-                    bottom: '12px',
-                    left: '16px',
-                    right: '16px',
-                    zIndex: 15,
-                    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.92)',
-                    backdropFilter: 'blur(8px)',
-                    border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
-                    borderRadius: '12px',
-                    padding: '8px 16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
-                    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.15)'
-                }}>
+                    {/* Texto descriptivo de herramientas 3D situado a la izquierda (al lado del menú), dejando libre la esquina superior derecha */}
                     <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        fontSize: 'clamp(10px, 1.2vh, 12px)',
-                        fontWeight: 700
-                    }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <span style={{
-                                backgroundColor: isDark ? '#0284C7' : '#0284C7',
-                                color: '#FFFFFF',
-                                padding: '2px 8px',
-                                borderRadius: '6px',
-                                fontFamily: 'monospace',
-                                fontSize: '12px'
-                            }}>
-                                Día Actual (n): {currentDay} / 18,980
-                            </span>
-                            <span style={{ color: isDark ? '#38BDF8' : '#0369A1' }}>
-                                Toro {activeDayData?.toro || 1} de 73 (Día {activeDayData?.diaToro || 1} de 260)
-                            </span>
-                            <span style={{ color: isDark ? '#A78BFA' : '#7C3AED' }}>
-                                Año Solar {activeDayData?.anio || 1} de 52 (Día {activeDayData?.diaAnio || 1} de 365)
-                            </span>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                            <button
-                                onClick={handleJumpNextNemontemi}
-                                title="Saltar al próximo período Nemontemi (5 días morados)"
-                                style={{
-                                    backgroundColor: TORI_RUMBO_COLORS.nemontemi,
-                                    color: '#FFF',
-                                    border: 'none',
-                                    borderRadius: '6px',
-                                    padding: '3px 8px',
-                                    fontSize: '11px',
-                                    fontWeight: 700,
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                🟣 Nemontemi
-                            </button>
-                            <button
-                                onClick={handleJumpNextInicioAnio}
-                                title="Saltar al próximo inicio de año de 365 días (café)"
-                                style={{
-                                    backgroundColor: TORI_RUMBO_COLORS.inicio_anio,
-                                    color: '#FFF',
-                                    border: 'none',
-                                    borderRadius: '6px',
-                                    padding: '3px 8px',
-                                    fontSize: '11px',
-                                    fontWeight: 700,
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                🟤 Inicio de Año
-                            </button>
-                        </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <button
-                            onClick={() => handleJumpToro(-1)}
-                            title="Retroceder 1 Toro (-260 días)"
-                            style={{
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                border: 'none',
-                                backgroundColor: isDark ? '#334155' : '#E2E8F0',
-                                color: isDark ? '#F8FAFC' : '#0F172A',
-                                fontWeight: 700,
-                                fontSize: '11px',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            ◄◄ Toro
-                        </button>
-                        <button
-                            onClick={() => handleGoToDay(currentDay - 1)}
-                            title="Día anterior (-1)"
-                            style={{
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                border: 'none',
-                                backgroundColor: isDark ? '#334155' : '#E2E8F0',
-                                color: isDark ? '#F8FAFC' : '#0F172A',
-                                fontWeight: 700,
-                                fontSize: '11px',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            ◄
-                        </button>
-
-                        <input
-                            type="range"
-                            min="1"
-                            max="18980"
-                            value={currentDay}
-                            onChange={(e) => handleGoToDay(e.target.value)}
-                            style={{
-                                flex: 1,
-                                cursor: 'pointer',
-                                accentColor: isDark ? '#38BDF8' : '#2563EB'
-                            }}
-                        />
-
-                        <button
-                            onClick={() => handleGoToDay(currentDay + 1)}
-                            title="Día siguiente (+1)"
-                            style={{
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                border: 'none',
-                                backgroundColor: isDark ? '#334155' : '#E2E8F0',
-                                color: isDark ? '#F8FAFC' : '#0F172A',
-                                fontWeight: 700,
-                                fontSize: '11px',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            ►
-                        </button>
-                        <button
-                            onClick={() => handleJumpToro(1)}
-                            title="Avanzar 1 Toro (+260 días)"
-                            style={{
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                border: 'none',
-                                backgroundColor: isDark ? '#334155' : '#E2E8F0',
-                                color: isDark ? '#F8FAFC' : '#0F172A',
-                                fontWeight: 700,
-                                fontSize: '11px',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            Toro ►►
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Menú Lateral del lado derecho de TORI interactivo */}
-            <div id="sidebar" style={{
-                width: '24%',
-                minWidth: '290px',
-                maxWidth: '400px',
-                height: '100%',
-                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                borderLeft: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-                padding: '1.4vh 1.1vw',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '0.8vh',
-                boxSizing: 'border-box',
-                overflowY: 'auto',
-                transition: 'background-color 0.3s ease, border-color 0.3s ease'
-            }}>
-                {/* Título de la Aplicación */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <h1 style={{
-                        margin: 0,
-                        fontSize: 'clamp(1rem, 2vh, 1.25rem)',
-                        fontWeight: 800,
-                        color: isDark ? '#F8FAFC' : '#0F172A',
-                        lineHeight: '1.2'
-                    }}>
-                        Kāuhnemismachiyotl
-                    </h1>
-                    <h5 style={{
-                        margin: 0,
-                        fontSize: 'clamp(0.9rem, 1.8vh, 1.05rem)',
-                        fontWeight: 700,
-                        color: isDark ? '#38BDF8' : '#0284C7',
-                        lineHeight: '1.1'
-                    }}>
-                        Xiuhmolpilli (Atadura de Años)
-                    </h5>
-                    <div style={{
-                        fontSize: 'clamp(9px, 1.1vh, 10px)',
-                        color: '#64748B',
-                        fontWeight: 700,
-                        letterSpacing: '0.8px',
-                        textTransform: 'uppercase',
-                        marginTop: '2px'
-                    }}>
-                        TORI Tórico 3D · Toro de 73 Toros × 260 Días = 52 Años
-                    </div>
-                </div>
-
-                {/* 1. Controles de Reproducción del Plotly */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={{
-                        fontSize: 'clamp(9px, 1.2vh, 11px)',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        color: isDark ? '#94A3B8' : '#475569',
-                        marginBottom: '0.3vh'
-                    }}>
-                        Controles de Reproducción
-                    </div>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                        <button
-                            onClick={handlePlay}
-                            style={{
-                                flex: 1,
-                                padding: 'clamp(6px, 0.9vh, 9px)',
-                                backgroundColor: '#10B981',
-                                color: '#0F172A',
-                                border: 'none',
-                                borderRadius: '8px',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                fontSize: 'clamp(10px, 1.3vh, 12px)'
-                            }}
-                        >
-                            ► Play
-                        </button>
-                        <button
-                            onClick={handlePause}
-                            style={{
-                                flex: 1,
-                                padding: 'clamp(6px, 0.9vh, 9px)',
-                                backgroundColor: '#EF4444',
-                                color: '#FFFFFF',
-                                border: 'none',
-                                borderRadius: '8px',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                fontSize: 'clamp(10px, 1.3vh, 12px)'
-                            }}
-                        >
-                            ⏸ Pause
-                        </button>
-                        <button
-                            onClick={handleReset}
-                            title="Reiniciar al Día 1"
-                            style={{
-                                padding: 'clamp(6px, 0.9vh, 9px) 12px',
-                                backgroundColor: isDark ? '#334155' : '#E2E8F0',
-                                color: isDark ? '#F8FAFC' : '#0F172A',
-                                border: 'none',
-                                borderRadius: '8px',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                fontSize: 'clamp(10px, 1.3vh, 12px)'
-                            }}
-                        >
-                            ↺
-                        </button>
-                    </div>
-                </div>
-
-                {/* 2. Representación por pares (q,r) o numeral,glifo (por default) */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={{
-                        fontSize: 'clamp(9px, 1.2vh, 11px)',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        color: isDark ? '#94A3B8' : '#475569',
-                        marginBottom: '0.3vh'
-                    }}>
-                        Representación
-                    </div>
-                    <div style={{
-                        display: 'flex',
-                        backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
-                        borderRadius: '8px',
-                        padding: '3px'
-                    }}>
-                        <button
-                            className={`selector-btn ${currentRepresentation === 'imagenes' ? 'active' : ''}`}
-                            onClick={() => toggleLabelsRepresentation('imagenes')}
-                            style={{
-                                flex: 1,
-                                padding: 'clamp(6px, 0.8vh, 8px) 4px',
-                                fontSize: 'clamp(9px, 1.2vh, 11px)',
-                                fontWeight: 600,
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                backgroundColor: currentRepresentation === 'imagenes' ? (isDark ? '#38BDF8' : '#2563EB') : 'transparent',
-                                color: currentRepresentation === 'imagenes' ? (isDark ? '#0F172A' : '#FFFFFF') : (isDark ? '#94A3B8' : '#64748B'),
-                                transition: 'all 0.3s ease'
-                            }}
-                        >
-                            (Numeral, Glifo)
-                        </button>
-                        <button
-                            className={`selector-btn ${currentRepresentation === 'numeros' ? 'active' : ''}`}
-                            onClick={() => toggleLabelsRepresentation('numeros')}
-                            style={{
-                                flex: 1,
-                                padding: 'clamp(6px, 0.8vh, 8px) 4px',
-                                fontSize: 'clamp(9px, 1.2vh, 11px)',
-                                fontWeight: 600,
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                backgroundColor: currentRepresentation === 'numeros' ? (isDark ? '#38BDF8' : '#2563EB') : 'transparent',
-                                color: currentRepresentation === 'numeros' ? (isDark ? '#0F172A' : '#FFFFFF') : (isDark ? '#94A3B8' : '#64748B'),
-                                transition: 'all 0.3s ease'
-                            }}
-                        >
-                            Pares (q, r)
-                        </button>
-                    </div>
-                </div>
-
-                {/* 3. Modo de seguimiento dejando el de animar por default */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={{
-                        fontSize: 'clamp(9px, 1.2vh, 11px)',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        color: isDark ? '#94A3B8' : '#475569',
-                        marginBottom: '0.3vh'
-                    }}>
-                        Modo de Seguimiento
-                    </div>
-                    <div style={{
-                        display: 'flex',
-                        backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
-                        borderRadius: '8px',
-                        padding: '3px'
-                    }}>
-                        <button
-                            className={`selector-btn ${followMode === 'trayectoria' ? 'active' : ''}`}
-                            onClick={() => setFollowMode('trayectoria')}
-                            style={{
-                                flex: 1,
-                                padding: 'clamp(6px, 0.8vh, 8px) 4px',
-                                fontSize: 'clamp(9px, 1.2vh, 11px)',
-                                fontWeight: 600,
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                backgroundColor: followMode === 'trayectoria' ? (isDark ? '#2563EB' : '#1D4ED8') : 'transparent',
-                                color: followMode === 'trayectoria' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
-                                transition: 'all 0.3s ease'
-                            }}
-                        >
-                            Al Animar
-                        </button>
-                        <button
-                            className={`selector-btn ${followMode === 'cursor' ? 'active' : ''}`}
-                            onClick={() => setFollowMode('cursor')}
-                            style={{
-                                flex: 1,
-                                padding: 'clamp(6px, 0.8vh, 8px) 4px',
-                                fontSize: 'clamp(9px, 1.2vh, 11px)',
-                                fontWeight: 600,
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                backgroundColor: followMode === 'cursor' ? (isDark ? '#2563EB' : '#1D4ED8') : 'transparent',
-                                color: followMode === 'cursor' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
-                                transition: 'all 0.3s ease'
-                            }}
-                        >
-                            Al Señalar
-                        </button>
-                    </div>
-                </div>
-
-                {/* 4. Cuadro donde se muestra el numero de dia, tipo de dia y el par o numeral y glifo */}
-                <div id="details-card" style={{
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    borderRadius: '14px',
-                    padding: '1.2vh 1vw',
-                    border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-                    flex: '1 1 30%',
-                    minHeight: '150px',
-                    maxHeight: '250px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxSizing: 'border-box',
-                    transition: 'all 0.3s ease'
-                }}>
-                    {activeDayData ? (
-                        <div id="details-content" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                            {/* Badges superiores: Número de día, Toro, Año, Tipo */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px', marginBottom: '0.4vh' }}>
-                                <span style={{
-                                    fontSize: 'clamp(10px, 1.1vh, 12px)',
-                                    fontWeight: 800,
-                                    backgroundColor: isDark ? '#334155' : '#E2E8F0',
-                                    padding: '2px 8px',
-                                    borderRadius: '10px',
-                                    color: isDark ? '#38BDF8' : '#2563EB',
-                                    fontFamily: 'monospace'
-                                }}>
-                                    Día {activeDayData.day}
-                                </span>
-                                <span style={{
-                                    fontSize: 'clamp(9px, 1vh, 11px)',
-                                    fontWeight: 700,
-                                    textTransform: 'uppercase',
-                                    padding: '2px 8px',
-                                    borderRadius: '10px',
-                                    color: badgeStyle.color,
-                                    backgroundColor: badgeStyle.bg
-                                }}>
-                                    {activeDayData.className}
-                                </span>
-                            </div>
-
-                            {/* Subtítulo de ciclos (Toro y Año Solar) */}
-                            <div style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                fontSize: 'clamp(9px, 1.1vh, 11px)',
-                                color: isDark ? '#94A3B8' : '#64748B',
-                                borderBottom: isDark ? '1px dashed #334155' : '1px dashed #E2E8F0',
-                                paddingBottom: '3px',
-                                marginBottom: '4px'
-                            }}>
-                                <span>Toro {activeDayData.toro}/73 · d.{activeDayData.diaToro}/260</span>
-                                <span>Año {activeDayData.anio}/52 · d.{activeDayData.diaAnio}/365</span>
-                            </div>
-
-                            {/* Visualización Dual: Pares (q, r) vs Numeral e Imagen */}
-                            {currentRepresentation === 'numeros' ? (
-                                <div className="visual-numeros" style={{ display: 'flex', gap: '8px', flexGrow: 1, alignItems: 'center' }}>
-                                    <div style={{
-                                        flex: 1,
-                                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                                        border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-                                        borderRadius: '8px',
-                                        padding: '0.6vh 2px',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        textAlign: 'center',
-                                        justifyContent: 'center'
-                                    }}>
-                                        <span style={{ fontSize: 'clamp(2rem, 3.2vh, 2.4rem)', fontWeight: 800, color: isDark ? '#F87171' : '#DC2626', lineHeight: '1.1' }}>
-                                            {activeDayData.q}
-                                        </span>
-                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#94A3B8' : '#64748B', textTransform: 'uppercase' }}>
-                                            módulo 13 (q)
-                                        </span>
-                                    </div>
-                                    <div style={{
-                                        flex: 1,
-                                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                                        border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-                                        borderRadius: '8px',
-                                        padding: '0.6vh 2px',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        textAlign: 'center',
-                                        justifyContent: 'center'
-                                    }}>
-                                        <span style={{ fontSize: 'clamp(2rem, 3.2vh, 2.4rem)', fontWeight: 800, color: isDark ? '#34D399' : '#16A34A', lineHeight: '1.1' }}>
-                                            {activeDayData.r}
-                                        </span>
-                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#94A3B8' : '#64748B', textTransform: 'uppercase' }}>
-                                            módulo 20 (r)
-                                        </span>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="visual-imagenes" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', flexGrow: 1 }}>
-                                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', width: '100%', flexGrow: 1, alignItems: 'center' }}>
-                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '45%' }}>
-                                            <div style={{
-                                                width: '100%',
-                                                height: '8vh',
-                                                minHeight: '35px',
-                                                maxHeight: '75px',
-                                                backgroundColor: isDark ? '#334155' : '#F1F5F9',
-                                                border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
-                                                borderRadius: '8px',
-                                                padding: '2px',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center'
-                                            }}>
-                                                <img
-                                                    src={getImagePath(activeDayData.q === 0 ? '13.png' : `${activeDayData.q}.png`)}
-                                                    alt={`Numeral ${activeDayData.numeral}`}
-                                                    style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }}
-                                                />
-                                            </div>
-                                            <span style={{ fontSize: 'clamp(10px, 1.1vh, 11px)', color: isDark ? '#94A3B8' : '#475569', marginTop: '2px', textAlign: 'center' }}>
-                                                Num. {activeDayData.numeral}
-                                            </span>
-                                        </div>
-
-                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '45%' }}>
-                                            <div style={{
-                                                width: '100%',
-                                                height: '8vh',
-                                                minHeight: '35px',
-                                                maxHeight: '75px',
-                                                backgroundColor: isDark ? '#334155' : '#F1F5F9',
-                                                border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
-                                                borderRadius: '8px',
-                                                padding: '2px',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center'
-                                            }}>
-                                                <img
-                                                    src={getImagePath(activeDayData.symFile)}
-                                                    alt={`Signo ${activeDayData.symName}`}
-                                                    style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }}
-                                                />
-                                            </div>
-                                            <span style={{ fontSize: 'clamp(10px, 1.1vh, 11px)', color: isDark ? '#94A3B8' : '#475569', marginTop: '2px', textAlign: 'center', textTransform: 'capitalize' }}>
-                                                {activeDayData.symName}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <div style={{
-                                        fontSize: 'clamp(13px, 1.5vh, 15px)',
-                                        fontWeight: 800,
-                                        color: isDark ? '#38BDF8' : '#2563EB',
-                                        marginTop: '2px',
-                                        textTransform: 'capitalize',
-                                        textAlign: 'center'
-                                    }}>
-                                        {activeDayData.numeral} - {activeDayData.symName}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    ) : (
-                        <div style={{ color: isDark ? '#94A3B8' : '#475569', fontSize: '11px', textAlign: 'center' }}>
-                            Usa los controles o interactúa con el modelo 3D para ver su recorrido.
-                        </div>
-                    )}
-                </div>
-
-                {/* 5. Trayectoria por Fecha (Meza / Caso usando cálculo de Calculadora) */}
-                <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-                    <div style={{
-                        fontSize: 'clamp(9px, 1.2vh, 11px)',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        color: isDark ? '#94A3B8' : '#475569',
-                        marginBottom: '0.3vh'
-                    }}>
-                        Trayectoria por Fecha
-                    </div>
-                    <div style={{
-                        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                        position: 'absolute',
+                        top: '12px',
+                        left: '68px',
+                        zIndex: 10,
+                        fontSize: '11px',
+                        color: isDark ? '#94A3B8' : '#64748B',
+                        fontWeight: '400',
+                        pointerEvents: 'none',
+                        backgroundColor: isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(248, 250, 252, 0.85)',
+                        backdropFilter: 'blur(4px)',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
                         border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-                        borderRadius: '10px',
-                        padding: '8px 10px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        boxShadow: '0 2px 6px rgba(0,0,0,0.06)'
+                    }}>
+                        <span style={{ color: '#2563EB', fontWeight: 'bold' }}>🛈</span>
+                        Usa las herramientas de cámara 3D situadas a la derecha para rotar, orbitar y hacer zoom cuando el gráfico esté en pausa.
+                    </div>
+
+                    {/* Gráfico 3D Plotly */}
+                    <MemoPlot
+                        ref={plotRef}
+                        data={plotData}
+                        layout={layout}
+                        config={plotConfig}
+                        style={plotStyle}
+                        onInitialized={handlePlotReady}
+                        onUpdate={handlePlotReady}
+                    />
+
+                    {/* Línea de Avance del Día Actual (n) - Barra interactiva inferior */}
+                    <div style={{
+                        position: 'absolute',
+                        bottom: '12px',
+                        left: '16px',
+                        right: '16px',
+                        zIndex: 15,
+                        backgroundColor: isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.92)',
+                        backdropFilter: 'blur(8px)',
+                        border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
+                        borderRadius: '12px',
+                        padding: '8px 16px',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '6px'
+                        gap: '6px',
+                        boxShadow: '0 6px 20px rgba(0, 0, 0, 0.15)'
                     }}>
-                        <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end' }}>
-                            <div style={{ flex: 1.15, display: 'flex', flexDirection: 'column' }}>
-                                <label style={{
-                                    fontSize: '10px',
-                                    fontWeight: 600,
-                                    color: isDark ? '#94A3B8' : '#64748B',
-                                    marginBottom: '2px'
-                                }}>
-                                    Fecha
-                                </label>
-                                <input
-                                    type="date"
-                                    value={fechaInput}
-                                    onChange={(e) => setFechaInput(e.target.value)}
-                                    style={{
-                                        width: '100%',
-                                        fontSize: '11px',
-                                        padding: '4px 6px',
-                                        borderRadius: '6px',
-                                        border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
-                                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                                        color: isDark ? '#F8FAFC' : '#0F172A',
-                                        colorScheme: theme
-                                    }}
-                                />
-                            </div>
-                            <div style={{ flex: 0.85, display: 'flex', flexDirection: 'column' }}>
-                                <label style={{
-                                    fontSize: '10px',
-                                    fontWeight: 600,
-                                    color: isDark ? '#94A3B8' : '#64748B',
-                                    marginBottom: '2px'
-                                }}>
-                                    Hora (opc.)
-                                </label>
-                                <input
-                                    type="time"
-                                    value={horaInput}
-                                    onChange={(e) => setHoraInput(e.target.value)}
-                                    style={{
-                                        width: '100%',
-                                        fontSize: '11px',
-                                        padding: '4px 6px',
-                                        borderRadius: '6px',
-                                        border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
-                                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                                        color: isDark ? '#F8FAFC' : '#0F172A',
-                                        colorScheme: theme
-                                    }}
-                                />
-                            </div>
-                        </div>
-
                         <div style={{
-                            fontSize: '9.5px',
-                            color: isDark ? '#94A3B8' : '#64748B',
-                            lineHeight: '1.2'
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            fontSize: 'clamp(10px, 1.2vh, 12px)',
+                            fontWeight: 700
                         }}>
-                            * Sin hora se usa la hora de inicio de día correspondiente.
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <span style={{
+                                    backgroundColor: isDark ? '#0284C7' : '#0284C7',
+                                    color: '#FFFFFF',
+                                    padding: '2px 8px',
+                                    borderRadius: '6px',
+                                    fontFamily: 'monospace',
+                                    fontSize: '12px'
+                                }}>
+                                    Día Actual (n): {currentDay} / 18,980
+                                </span>
+                                <span style={{ color: isDark ? '#38BDF8' : '#0369A1' }}>
+                                    Toro {activeDayData?.toro || 1} de 73 (Día {activeDayData?.diaToro || 1} de 260)
+                                </span>
+                                <span style={{ color: isDark ? '#A78BFA' : '#7C3AED' }}>
+                                    Año Solar {activeDayData?.anio || 1} de 52 (Día {activeDayData?.diaAnio || 1} de 365)
+                                </span>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                <button
+                                    onClick={handleJumpNextNemontemi}
+                                    title="Saltar al próximo período Nemontemi (5 días morados)"
+                                    style={{
+                                        backgroundColor: TORI_RUMBO_COLORS.nemontemi,
+                                        color: '#FFF',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        padding: '3px 8px',
+                                        fontSize: '11px',
+                                        fontWeight: 700,
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    🟣 Nemontemi
+                                </button>
+                                <button
+                                    onClick={handleJumpNextInicioAnio}
+                                    title="Saltar al próximo inicio de año de 365 días (café)"
+                                    style={{
+                                        backgroundColor: TORI_RUMBO_COLORS.inicio_anio,
+                                        color: '#FFF',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        padding: '3px 8px',
+                                        fontSize: '11px',
+                                        fontWeight: 700,
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    🟤 Inicio de Año
+                                </button>
+                            </div>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '6px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <button
-                                onClick={() => handleVerFecha('meza')}
-                                disabled={!fechaInput}
+                                onClick={() => handleJumpToro(-1)}
+                                title="Retroceder 1 Toro (-260 días)"
                                 style={{
-                                    flex: 1,
-                                    padding: '6px 4px',
-                                    backgroundColor: !fechaInput ? (isDark ? '#334155' : '#CBD5E1') : (isDark ? '#0284C7' : '#2563EB'),
-                                    color: '#FFFFFF',
-                                    border: 'none',
+                                    padding: '3px 8px',
                                     borderRadius: '6px',
+                                    border: 'none',
+                                    backgroundColor: isDark ? '#334155' : '#E2E8F0',
+                                    color: isDark ? '#F8FAFC' : '#0F172A',
                                     fontWeight: 700,
                                     fontSize: '11px',
-                                    cursor: fechaInput ? 'pointer' : 'not-allowed',
-                                    transition: 'all 0.2s ease'
+                                    cursor: 'pointer'
                                 }}
                             >
-                                Ver Meza
+                                ◄◄ Toro
                             </button>
                             <button
-                                onClick={() => handleVerFecha('caso')}
-                                disabled={!fechaInput}
+                                onClick={() => handleGoToDay(currentDay - 1)}
+                                title="Día anterior (-1)"
                                 style={{
-                                    flex: 1,
-                                    padding: '6px 4px',
-                                    backgroundColor: !fechaInput ? (isDark ? '#334155' : '#CBD5E1') : (isDark ? '#7C3AED' : '#6D28D9'),
-                                    color: '#FFFFFF',
-                                    border: 'none',
+                                    padding: '3px 8px',
                                     borderRadius: '6px',
+                                    border: 'none',
+                                    backgroundColor: isDark ? '#334155' : '#E2E8F0',
+                                    color: isDark ? '#F8FAFC' : '#0F172A',
                                     fontWeight: 700,
                                     fontSize: '11px',
-                                    cursor: fechaInput ? 'pointer' : 'not-allowed',
-                                    transition: 'all 0.2s ease'
+                                    cursor: 'pointer'
                                 }}
                             >
-                                Ver Caso
+                                ◄
+                            </button>
+
+                            <input
+                                type="range"
+                                min="1"
+                                max="18980"
+                                value={currentDay}
+                                onChange={(e) => handleGoToDay(e.target.value)}
+                                style={{
+                                    flex: 1,
+                                    cursor: 'pointer',
+                                    accentColor: isDark ? '#38BDF8' : '#2563EB'
+                                }}
+                            />
+
+                            <button
+                                onClick={() => handleGoToDay(currentDay + 1)}
+                                title="Día siguiente (+1)"
+                                style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '6px',
+                                    border: 'none',
+                                    backgroundColor: isDark ? '#334155' : '#E2E8F0',
+                                    color: isDark ? '#F8FAFC' : '#0F172A',
+                                    fontWeight: 700,
+                                    fontSize: '11px',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                ►
+                            </button>
+                            <button
+                                onClick={() => handleJumpToro(1)}
+                                title="Avanzar 1 Toro (+260 días)"
+                                style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '6px',
+                                    border: 'none',
+                                    backgroundColor: isDark ? '#334155' : '#E2E8F0',
+                                    color: isDark ? '#F8FAFC' : '#0F172A',
+                                    fontWeight: 700,
+                                    fontSize: '11px',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                Toro ►►
                             </button>
                         </div>
+                    </div>
+                </div>
 
-                        {fechaResultado && (
-                            <div style={{
-                                fontSize: '10px',
-                                fontWeight: 600,
-                                textAlign: 'center',
-                                padding: '3px 6px',
-                                borderRadius: '6px',
-                                backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
-                                color: isDark ? '#38BDF8' : '#1E293B'
-                            }}>
-                                {fechaResultado.metodo}: Día {fechaResultado.day} · Año {fechaResultado.year}/52 ({fechaResultado.cal})
+                {/* Menú Lateral del lado derecho de TORI interactivo */}
+                <div id="sidebar" style={{
+                    width: '24%',
+                    minWidth: '290px',
+                    maxWidth: '400px',
+                    height: '100%',
+                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                    borderLeft: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
+                    padding: '1.4vh 1.1vw',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '0.8vh',
+                    boxSizing: 'border-box',
+                    overflowY: 'auto',
+                    transition: 'background-color 0.3s ease, border-color 0.3s ease'
+                }}>
+                    {/* Título de la Aplicación */}
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <h5 style={{
+                            margin: 0,
+                            fontSize: 'clamp(0.9rem, 1.8vh, 1.05rem)',
+                            fontWeight: 700,
+                            color: isDark ? '#38BDF8' : '#0284C7',
+                            lineHeight: '1.1'
+                        }}>
+                            Xiuhmolpilli (Atadura de Años)
+                        </h5>
+                        <div style={{
+                            fontSize: 'clamp(9px, 1.1vh, 10px)',
+                            color: '#64748B',
+                            fontWeight: 700,
+                            letterSpacing: '0.8px',
+                            textTransform: 'uppercase',
+                            marginTop: '2px'
+                        }}>
+                            TORI Tórico 3D · Toro de 73 Toros × 260 Días = 52 Años
+                        </div>
+                    </div>
+
+                    {/* 1. Controles de Reproducción del Plotly */}
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div style={{
+                            fontSize: 'clamp(9px, 1.2vh, 11px)',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            color: isDark ? '#94A3B8' : '#475569',
+                            marginBottom: '0.3vh'
+                        }}>
+                            Controles de Reproducción
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                                onClick={handlePlay}
+                                style={{
+                                    flex: 1,
+                                    padding: 'clamp(6px, 0.9vh, 9px)',
+                                    backgroundColor: '#10B981',
+                                    color: '#0F172A',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    fontSize: 'clamp(10px, 1.3vh, 12px)'
+                                }}
+                            >
+                                ► Play
+                            </button>
+                            <button
+                                onClick={handlePause}
+                                style={{
+                                    flex: 1,
+                                    padding: 'clamp(6px, 0.9vh, 9px)',
+                                    backgroundColor: '#EF4444',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    fontSize: 'clamp(10px, 1.3vh, 12px)'
+                                }}
+                            >
+                                ⏸ Pause
+                            </button>
+                            <button
+                                onClick={handleReset}
+                                title="Reiniciar al Día 1"
+                                style={{
+                                    padding: 'clamp(6px, 0.9vh, 9px) 12px',
+                                    backgroundColor: isDark ? '#334155' : '#E2E8F0',
+                                    color: isDark ? '#F8FAFC' : '#0F172A',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    fontSize: 'clamp(10px, 1.3vh, 12px)'
+                                }}
+                            >
+                                ↺
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* 2. Representación por pares (q,r) o numeral,glifo (por default) */}
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div style={{
+                            fontSize: 'clamp(9px, 1.2vh, 11px)',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            color: isDark ? '#94A3B8' : '#475569',
+                            marginBottom: '0.3vh'
+                        }}>
+                            Representación
+                        </div>
+                        <div style={{
+                            display: 'flex',
+                            backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
+                            borderRadius: '8px',
+                            padding: '3px'
+                        }}>
+                            <button
+                                className={`selector-btn ${currentRepresentation === 'imagenes' ? 'active' : ''}`}
+                                onClick={() => toggleLabelsRepresentation('imagenes')}
+                                style={{
+                                    flex: 1,
+                                    padding: 'clamp(6px, 0.8vh, 8px) 4px',
+                                    fontSize: 'clamp(9px, 1.2vh, 11px)',
+                                    fontWeight: 600,
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    backgroundColor: currentRepresentation === 'imagenes' ? (isDark ? '#38BDF8' : '#2563EB') : 'transparent',
+                                    color: currentRepresentation === 'imagenes' ? (isDark ? '#0F172A' : '#FFFFFF') : (isDark ? '#94A3B8' : '#64748B'),
+                                    transition: 'all 0.3s ease'
+                                }}
+                            >
+                                (Numeral, Glifo)
+                            </button>
+                            <button
+                                className={`selector-btn ${currentRepresentation === 'numeros' ? 'active' : ''}`}
+                                onClick={() => toggleLabelsRepresentation('numeros')}
+                                style={{
+                                    flex: 1,
+                                    padding: 'clamp(6px, 0.8vh, 8px) 4px',
+                                    fontSize: 'clamp(9px, 1.2vh, 11px)',
+                                    fontWeight: 600,
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    backgroundColor: currentRepresentation === 'numeros' ? (isDark ? '#38BDF8' : '#2563EB') : 'transparent',
+                                    color: currentRepresentation === 'numeros' ? (isDark ? '#0F172A' : '#FFFFFF') : (isDark ? '#94A3B8' : '#64748B'),
+                                    transition: 'all 0.3s ease'
+                                }}
+                            >
+                                Pares (q, r)
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* 3. Modo de seguimiento dejando el de animar por default */}
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div style={{
+                            fontSize: 'clamp(9px, 1.2vh, 11px)',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            color: isDark ? '#94A3B8' : '#475569',
+                            marginBottom: '0.3vh'
+                        }}>
+                            Modo de Seguimiento
+                        </div>
+                        <div style={{
+                            display: 'flex',
+                            backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
+                            borderRadius: '8px',
+                            padding: '3px'
+                        }}>
+                            <button
+                                className={`selector-btn ${followMode === 'trayectoria' ? 'active' : ''}`}
+                                onClick={() => setFollowMode('trayectoria')}
+                                style={{
+                                    flex: 1,
+                                    padding: 'clamp(6px, 0.8vh, 8px) 4px',
+                                    fontSize: 'clamp(9px, 1.2vh, 11px)',
+                                    fontWeight: 600,
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    backgroundColor: followMode === 'trayectoria' ? (isDark ? '#2563EB' : '#1D4ED8') : 'transparent',
+                                    color: followMode === 'trayectoria' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
+                                    transition: 'all 0.3s ease'
+                                }}
+                            >
+                                Al Animar
+                            </button>
+                            <button
+                                className={`selector-btn ${followMode === 'cursor' ? 'active' : ''}`}
+                                onClick={() => setFollowMode('cursor')}
+                                style={{
+                                    flex: 1,
+                                    padding: 'clamp(6px, 0.8vh, 8px) 4px',
+                                    fontSize: 'clamp(9px, 1.2vh, 11px)',
+                                    fontWeight: 600,
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    backgroundColor: followMode === 'cursor' ? (isDark ? '#2563EB' : '#1D4ED8') : 'transparent',
+                                    color: followMode === 'cursor' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
+                                    transition: 'all 0.3s ease'
+                                }}
+                            >
+                                Al Señalar
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* 4. Cuadro donde se muestra el numero de dia, tipo de dia y el par o numeral y glifo */}
+                    <div id="details-card" style={{
+                        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                        borderRadius: '14px',
+                        padding: '1.2vh 1vw',
+                        border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
+                        flex: '1 1 30%',
+                        minHeight: '150px',
+                        maxHeight: '250px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxSizing: 'border-box'
+                    }}>
+                        {activeDayData ? (
+                            <div id="details-content" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                                {/* Badges superiores: Número de día, Toro, Año, Tipo */}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px', marginBottom: '0.4vh' }}>
+                                    <span style={{
+                                        fontSize: 'clamp(10px, 1.1vh, 12px)',
+                                        fontWeight: 800,
+                                        backgroundColor: isDark ? '#334155' : '#E2E8F0',
+                                        padding: '2px 8px',
+                                        borderRadius: '10px',
+                                        color: isDark ? '#38BDF8' : '#2563EB',
+                                        fontFamily: 'monospace'
+                                    }}>
+                                        Día {activeDayData.day}
+                                    </span>
+                                    <span style={{
+                                        fontSize: 'clamp(9px, 1vh, 11px)',
+                                        fontWeight: 700,
+                                        textTransform: 'uppercase',
+                                        padding: '2px 8px',
+                                        borderRadius: '10px',
+                                        color: badgeStyle.color,
+                                        backgroundColor: badgeStyle.bg
+                                    }}>
+                                        {activeDayData.className}
+                                    </span>
+                                </div>
+
+                                {/* Subtítulo de ciclos (Toro y Año Solar) */}
+                                <div style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    fontSize: 'clamp(9px, 1.1vh, 11px)',
+                                    color: isDark ? '#94A3B8' : '#64748B',
+                                    borderBottom: isDark ? '1px dashed #334155' : '1px dashed #E2E8F0',
+                                    paddingBottom: '3px',
+                                    marginBottom: '4px'
+                                }}>
+                                    <span>Toro {activeDayData.toro}/73 · d.{activeDayData.diaToro}/260</span>
+                                    <span>Año {activeDayData.anio}/52 · d.{activeDayData.diaAnio}/365</span>
+                                </div>
+
+                                {/* Visualización Dual: Pares (q, r) vs Numeral e Imagen */}
+                                {currentRepresentation === 'numeros' ? (
+                                    <div className="visual-numeros" style={{ display: 'flex', gap: '8px', flexGrow: 1, alignItems: 'center' }}>
+                                        <div style={{
+                                            flex: 1,
+                                            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                            border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
+                                            borderRadius: '8px',
+                                            padding: '0.6vh 2px',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            textAlign: 'center',
+                                            justifyContent: 'center'
+                                        }}>
+                                            <span style={{ fontSize: 'clamp(2rem, 3.2vh, 2.4rem)', fontWeight: 800, color: isDark ? '#F87171' : '#DC2626', lineHeight: '1.1' }}>
+                                                {activeDayData.q}
+                                            </span>
+                                            <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#94A3B8' : '#64748B', textTransform: 'uppercase' }}>
+                                                módulo 13 (q)
+                                            </span>
+                                        </div>
+                                        <div style={{
+                                            flex: 1,
+                                            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                            border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
+                                            borderRadius: '8px',
+                                            padding: '0.6vh 2px',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            textAlign: 'center',
+                                            justifyContent: 'center'
+                                        }}>
+                                            <span style={{ fontSize: 'clamp(2rem, 3.2vh, 2.4rem)', fontWeight: 800, color: isDark ? '#34D399' : '#16A34A', lineHeight: '1.1' }}>
+                                                {activeDayData.r}
+                                            </span>
+                                            <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#94A3B8' : '#64748B', textTransform: 'uppercase' }}>
+                                                módulo 20 (r)
+                                            </span>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="visual-imagenes" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', flexGrow: 1 }}>
+                                        <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', width: '100%', flexGrow: 1, alignItems: 'center' }}>
+                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '45%' }}>
+                                                <div style={{
+                                                    width: '100%',
+                                                    height: '8vh',
+                                                    minHeight: '35px',
+                                                    maxHeight: '75px',
+                                                    backgroundColor: isDark ? '#334155' : '#F1F5F9',
+                                                    border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
+                                                    borderRadius: '8px',
+                                                    padding: '2px',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center'
+                                                }}>
+                                                    <img
+                                                        src={getImagePath(activeDayData.q === 0 ? '13.png' : `${activeDayData.q}.png`)}
+                                                        alt={`Numeral ${activeDayData.numeral}`}
+                                                        style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }}
+                                                    />
+                                                </div>
+                                                <span style={{ fontSize: 'clamp(10px, 1.1vh, 11px)', color: isDark ? '#94A3B8' : '#475569', marginTop: '2px', textAlign: 'center' }}>
+                                                    Num. {activeDayData.numeral}
+                                                </span>
+                                            </div>
+
+                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '45%' }}>
+                                                <div style={{
+                                                    width: '100%',
+                                                    height: '8vh',
+                                                    minHeight: '35px',
+                                                    maxHeight: '75px',
+                                                    backgroundColor: isDark ? '#334155' : '#F1F5F9',
+                                                    border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
+                                                    borderRadius: '8px',
+                                                    padding: '2px',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center'
+                                                }}>
+                                                    <img
+                                                        src={getImagePath(activeDayData.symFile)}
+                                                        alt={`Signo ${activeDayData.symName}`}
+                                                        style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }}
+                                                    />
+                                                </div>
+                                                <span style={{ fontSize: 'clamp(10px, 1.1vh, 11px)', color: isDark ? '#94A3B8' : '#475569', marginTop: '2px', textAlign: 'center', textTransform: 'capitalize' }}>
+                                                    {activeDayData.symName}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div style={{
+                                            fontSize: 'clamp(13px, 1.5vh, 15px)',
+                                            fontWeight: 800,
+                                            color: isDark ? '#38BDF8' : '#2563EB',
+                                            marginTop: '2px',
+                                            textTransform: 'capitalize',
+                                            textAlign: 'center'
+                                        }}>
+                                            {activeDayData.numeral} - {activeDayData.symName}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div style={{ color: isDark ? '#94A3B8' : '#475569', fontSize: '11px', textAlign: 'center' }}>
+                                Usa los controles o interactúa con el modelo 3D para ver su recorrido.
                             </div>
                         )}
                     </div>
-                </div>
 
-                {/* 6. Velocidad de Animación */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={{
-                        fontSize: 'clamp(9px, 1.2vh, 11px)',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        color: isDark ? '#94A3B8' : '#475569',
-                        marginBottom: '0.3vh'
-                    }}>
-                        Velocidad de Animación
-                    </div>
-                    <div style={{
-                        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                        border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-                        borderRadius: '10px',
-                        padding: 'clamp(4px, 0.8vh, 8px) 10px'
-                    }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3vh' }}>
-                            <span style={{ fontSize: 'clamp(9px, 1.1vh, 11px)', color: '#64748B', fontWeight: 600 }}>Intervalo:</span>
-                            <span style={{ fontSize: 'clamp(9px, 1.1vh, 11px)', color: isDark ? '#38BDF8' : '#2563EB', fontWeight: 800 }}>
-                                {speed} ms
-                            </span>
+                    {/* 5. Trayectoria por Fecha (Meza / Caso usando cálculo de Calculadora) */}
+                    <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+                        <div style={{
+                            fontSize: 'clamp(9px, 1.2vh, 11px)',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            color: isDark ? '#94A3B8' : '#475569',
+                            marginBottom: '0.3vh'
+                        }}>
+                            Trayectoria por Fecha
                         </div>
-                        <input
-                            type="range"
-                            min="10"
-                            max="800"
-                            step="10"
-                            value={speed}
-                            onChange={(e) => updatePlaySpeed(e.target.value)}
-                            style={{ width: '100%', cursor: 'pointer', accentColor: isDark ? '#38BDF8' : '#2563EB' }}
-                        />
-                    </div>
-                </div>
+                        <div style={{
+                            backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                            border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
+                            borderRadius: '10px',
+                            padding: '8px 10px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '6px'
+                        }}>
+                            <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end' }}>
+                                <div style={{ flex: 1.15, display: 'flex', flexDirection: 'column' }}>
+                                    <label style={{
+                                        fontSize: '10px',
+                                        fontWeight: 600,
+                                        color: isDark ? '#94A3B8' : '#64748B',
+                                        marginBottom: '2px'
+                                    }}>
+                                        Fecha
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={fechaInput}
+                                        onChange={(e) => setFechaInput(e.target.value)}
+                                        style={{
+                                            width: '100%',
+                                            fontSize: '11px',
+                                            padding: '4px 6px',
+                                            borderRadius: '6px',
+                                            border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
+                                            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                            color: isDark ? '#F8FAFC' : '#0F172A',
+                                            colorScheme: theme
+                                        }}
+                                    />
+                                </div>
+                                <div style={{ flex: 0.85, display: 'flex', flexDirection: 'column' }}>
+                                    <label style={{
+                                        fontSize: '10px',
+                                        fontWeight: 600,
+                                        color: isDark ? '#94A3B8' : '#64748B',
+                                        marginBottom: '2px'
+                                    }}>
+                                        Hora (opc.)
+                                    </label>
+                                    <input
+                                        type="time"
+                                        value={horaInput}
+                                        onChange={(e) => setHoraInput(e.target.value)}
+                                        style={{
+                                            width: '100%',
+                                            fontSize: '11px',
+                                            padding: '4px 6px',
+                                            borderRadius: '6px',
+                                            border: isDark ? '1px solid #475569' : '1px solid #CBD5E1',
+                                            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                            color: isDark ? '#F8FAFC' : '#0F172A',
+                                            colorScheme: theme
+                                        }}
+                                    />
+                                </div>
+                            </div>
 
-                {/* 6. Etiquetas de Coordenadas */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <div style={{
+                                fontSize: '9.5px',
+                                color: isDark ? '#94A3B8' : '#64748B',
+                                lineHeight: '1.2'
+                            }}>
+                                * Sin hora se usa la hora de inicio de día correspondiente.
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                                <button
+                                    onClick={() => handleVerFecha('meza')}
+                                    disabled={!fechaInput}
+                                    style={{
+                                        flex: 1,
+                                        padding: '6px 4px',
+                                        backgroundColor: !fechaInput ? (isDark ? '#334155' : '#CBD5E1') : (isDark ? '#0284C7' : '#2563EB'),
+                                        color: '#FFFFFF',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        fontWeight: 700,
+                                        fontSize: '11px',
+                                        cursor: fechaInput ? 'pointer' : 'not-allowed',
+                                        transition: 'all 0.2s ease'
+                                    }}
+                                >
+                                    Ver Meza
+                                </button>
+                                <button
+                                    onClick={() => handleVerFecha('caso')}
+                                    disabled={!fechaInput}
+                                    style={{
+                                        flex: 1,
+                                        padding: '6px 4px',
+                                        backgroundColor: !fechaInput ? (isDark ? '#334155' : '#CBD5E1') : (isDark ? '#7C3AED' : '#6D28D9'),
+                                        color: '#FFFFFF',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        fontWeight: 700,
+                                        fontSize: '11px',
+                                        cursor: fechaInput ? 'pointer' : 'not-allowed',
+                                        transition: 'all 0.2s ease'
+                                    }}
+                                >
+                                    Ver Caso
+                                </button>
+                            </div>
+
+                            {fechaResultado && (
+                                <div style={{
+                                    fontSize: '10px',
+                                    fontWeight: 600,
+                                    textAlign: 'center',
+                                    padding: '3px 6px',
+                                    borderRadius: '6px',
+                                    backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+                                    color: isDark ? '#38BDF8' : '#1E293B'
+                                }}>
+                                    {fechaResultado.metodo}: Día {fechaResultado.day} · Año {fechaResultado.year}/52 ({fechaResultado.cal})
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* 6. Velocidad de Animación */}
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div style={{
+                            fontSize: 'clamp(9px, 1.2vh, 11px)',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            color: isDark ? '#94A3B8' : '#475569',
+                            marginBottom: '0.3vh'
+                        }}>
+                            Velocidad de Animación
+                        </div>
+                        <div style={{
+                            backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                            border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
+                            borderRadius: '10px',
+                            padding: 'clamp(4px, 0.8vh, 8px) 10px'
+                        }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3vh' }}>
+                                <span style={{ fontSize: 'clamp(9px, 1.1vh, 11px)', color: '#64748B', fontWeight: 600 }}>Intervalo:</span>
+                                <span style={{ fontSize: 'clamp(9px, 1.1vh, 11px)', color: isDark ? '#38BDF8' : '#2563EB', fontWeight: 800 }}>
+                                    {speed} ms
+                                </span>
+                            </div>
+                            <input
+                                type="range"
+                                min="10"
+                                max="800"
+                                step="10"
+                                value={speed}
+                                onChange={(e) => updatePlaySpeed(e.target.value)}
+                                style={{ width: '100%', cursor: 'pointer', accentColor: isDark ? '#38BDF8' : '#2563EB' }}
+                            />
+                        </div>
+                    </div>
+
+                    {/* 6. Etiquetas de Coordenadas */}
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div style={{
+                            fontSize: 'clamp(9px, 1.2vh, 11px)',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            color: isDark ? '#94A3B8' : '#475569',
+                            marginBottom: '0.3vh'
+                        }}>
+                            Etiquetas de Coordenadas
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                            <button
+                                onClick={() => toggleLabelsVisibility('none')}
+                                style={{
+                                    width: '100%',
+                                    padding: 'clamp(4px, 0.7vh, 6px)',
+                                    fontSize: 'clamp(9px, 1.1vh, 11px)',
+                                    fontWeight: 600,
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    textAlign: 'left',
+                                    backgroundColor: labelsVisibility === 'none' ? (isDark ? '#2563EB' : '#1D4ED8') : (isDark ? '#0F172A' : '#F1F5F9'),
+                                    color: labelsVisibility === 'none' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
+                                    transition: 'all 0.3s ease'
+                                }}
+                            >
+                                • Ocultar Coordenadas
+                            </button>
+                            <button
+                                onClick={() => toggleLabelsVisibility('highlights')}
+                                style={{
+                                    width: '100%',
+                                    padding: 'clamp(4px, 0.7vh, 6px)',
+                                    fontSize: 'clamp(9px, 1.1vh, 11px)',
+                                    fontWeight: 600,
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    textAlign: 'left',
+                                    backgroundColor: labelsVisibility === 'highlights' ? (isDark ? '#2563EB' : '#1D4ED8') : (isDark ? '#0F172A' : '#F1F5F9'),
+                                    color: labelsVisibility === 'highlights' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
+                                    transition: 'all 0.3s ease'
+                                }}
+                            >
+                                • Mostrar Solo Destacados (Rumbos / Nemontemi)
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Leyenda de Colores */}
                     <div style={{
-                        fontSize: 'clamp(9px, 1.2vh, 11px)',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        color: isDark ? '#94A3B8' : '#475569',
-                        marginBottom: '0.3vh'
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '4px',
+                        fontSize: '10px',
+                        color: isDark ? '#94A3B8' : '#64748B',
+                        paddingTop: '4px',
+                        borderTop: isDark ? '1px solid #334155' : '1px solid #E2E8F0'
                     }}>
-                        Etiquetas de Coordenadas
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                        <button
-                            onClick={() => toggleLabelsVisibility('none')}
-                            style={{
-                                width: '100%',
-                                padding: 'clamp(4px, 0.7vh, 6px)',
-                                fontSize: 'clamp(9px, 1.1vh, 11px)',
-                                fontWeight: 600,
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                textAlign: 'left',
-                                backgroundColor: labelsVisibility === 'none' ? (isDark ? '#2563EB' : '#1D4ED8') : (isDark ? '#0F172A' : '#F1F5F9'),
-                                color: labelsVisibility === 'none' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
-                                transition: 'all 0.3s ease'
-                            }}
-                        >
-                            • Ocultar Coordenadas
-                        </button>
-                        <button
-                            onClick={() => toggleLabelsVisibility('highlights')}
-                            style={{
-                                width: '100%',
-                                padding: 'clamp(4px, 0.7vh, 6px)',
-                                fontSize: 'clamp(9px, 1.1vh, 11px)',
-                                fontWeight: 600,
-                                border: 'none',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                textAlign: 'left',
-                                backgroundColor: labelsVisibility === 'highlights' ? (isDark ? '#2563EB' : '#1D4ED8') : (isDark ? '#0F172A' : '#F1F5F9'),
-                                color: labelsVisibility === 'highlights' ? '#F8FAFC' : (isDark ? '#94A3B8' : '#64748B'),
-                                transition: 'all 0.3s ease'
-                            }}
-                        >
-                            • Mostrar Solo Destacados (Rumbos / Nemontemi)
-                        </button>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.tlahuiztlanpa }}></span> Oriente
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.huitztlanpa }}></span> Sur
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.cihuatlanpa }}></span> Poniente
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.mictlanpa }}></span> Norte
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.nemontemi }}></span> Nemontemi
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.inicio_anio }}></span> Inicio Año
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#94A3B8' }}></span> Día Regular
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '12px', height: '1.5px', backgroundColor: 'rgba(148, 163, 184, 0.65)' }}></span> Div. Toros
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '12px', height: '2px', backgroundColor: '#1F5EBF' }}></span> Toros 1,3,5..
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '12px', height: '2px', backgroundColor: '#102875' }}></span> Toros 2,4,6..
+                        </span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ width: '12px', height: '2.5px', backgroundColor: '#9333EA' }}></span> Recorrido Nemontemi
+                        </span>
                     </div>
                 </div>
-
-                {/* Leyenda de Colores */}
-                <div style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: '4px',
-                    fontSize: '10px',
-                    color: isDark ? '#94A3B8' : '#64748B',
-                    paddingTop: '4px',
-                    borderTop: isDark ? '1px solid #334155' : '1px solid #E2E8F0'
-                }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.tlahuiztlanpa }}></span> Oriente
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.huitztlanpa }}></span> Sur
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.cihuatlanpa }}></span> Poniente
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.mictlanpa }}></span> Norte
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.nemontemi }}></span> Nemontemi
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TORI_RUMBO_COLORS.inicio_anio }}></span> Inicio Año
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#94A3B8' }}></span> Día Regular
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '12px', height: '1.5px', backgroundColor: 'rgba(148, 163, 184, 0.65)' }}></span> Div. Toros
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '12px', height: '2px', backgroundColor: '#1F5EBF' }}></span> Toros 1,3,5..
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '12px', height: '2px', backgroundColor: '#102875' }}></span> Toros 2,4,6..
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span style={{ width: '12px', height: '2.5px', backgroundColor: '#9333EA' }}></span> Recorrido Nemontemi
-                    </span>
-                </div>
-            </div>
             </div>
 
             {/* Sección inferior: Gráfico 3D Toro Nemontemi (260 puntos) */}
@@ -2258,7 +2249,7 @@ const Tori = () => {
                         Usa las herramientas de cámara 3D a la derecha para rotar, mover y hacer zoom en el Toro Nemontemi.
                     </div>
 
-                    <Plot
+                    <MemoPlot
                         ref={nemPlotRef}
                         data={nemPlotData}
                         layout={nemLayout}
