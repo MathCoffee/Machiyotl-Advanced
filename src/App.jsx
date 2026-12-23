@@ -51,7 +51,7 @@ function AppContent() {
       {esPaginaToro && BarraDecorativa}
       <footer className="text-center mt-5 p-4" style={{ borderTop: theme === 'dark' ? '1px solid #334155' : '1px solid #e2e8f0', color: theme === 'dark' ? '#94a3b8' : '#475569', fontSize: '0.9rem', transition: 'all 0.3s ease' }}>
         <p className="mb-0">Créditos. © 2026 KĀUHNEMISMACHIYOTL. Diseñado y desarrollado por Flor de Maria Cruz Reyes y Ramiro Carrillo Catalán. Todos los derechos reservados.</p>
-        <p>⤟ TLACUACHE CODEX LAB ⤠</p>
+        <p>⤟ TLACUATZIN CODEX LAB ⤠</p>
       </footer>
     </>
   )

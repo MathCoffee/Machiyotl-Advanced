@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Plotly from 'plotly.js-dist-min';
 import _reactPlotly from 'react-plotly.js';
 import createPlotlyComponent from 'react-plotly.js/factory';
@@ -9,6 +9,7 @@ const PlotComponent = _reactPlotly.default || _reactPlotly;
 const Plot = typeof createPlotlyComponent === 'function'
     ? createPlotlyComponent(Plotly)
     : PlotComponent;
+const MemoPlot = React.memo(React.forwardRef((props, ref) => <Plot ref={ref} {...props} />));
 import { getImagePath, RUMBO_COLORS, TRACE_KEYS, surfaceTrace, getSlidersSteps, buildCatContainers, getRumboSegments as _getRumboSegments } from '../funtions/funtions';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
@@ -485,6 +486,18 @@ const Toro = () => {
             animationIntervalRef.current = setInterval(runFrameStep, newSpeed);
         }
     };
+    const plotData = useMemo(() => (
+        [surfaceTrace, ...categoryTraces, ...trailTraces, tracerTrace]
+    ), [categoryTraces]);
+    const plotConfig = useMemo(() => ({
+        responsive: true,
+        displayModeBar: true,
+        displaylogo: false,
+        plotGlPixelRatio: 1,
+        modeBarButtonsToAdd: ['orbitRotation', 'turntableRotation', 'pan3d', 'zoom3d', 'resetCameraDefault']
+    }), []);
+    const plotStyle = useMemo(() => ({ width: '100%', height: '100%' }), []);
+    const handlePlotReady = useCallback((figure, el) => bindPlotlyEvents(el), []);
     return (
         <div id="app-container" style={{ display: 'flex', width: '100vw', height: '100vh', backgroundColor: isDark ? '#0F172A' : '#F8FAFC', color: isDark ? '#F8FAFC' : '#0F172A', fontFamily: 'Arial, sans-serif', overflow: 'hidden', transition: 'background-color 0.3s ease, color 0.3s ease' }}>
             <MenuLat />
@@ -508,20 +521,14 @@ const Toro = () => {
                 }}>
                     <span style={{ color: '#2563EB' }}>🛈</span> Usa estas herramientas para manipular la cámara 3D cuando la reproducción del gráfico este en pausa→
                 </div>
-                <Plot
+                <MemoPlot
                     ref={plotRef}
-                    data={[surfaceTrace, ...categoryTraces, ...trailTraces, tracerTrace]}
+                    data={plotData}
                     layout={layout}
-                    config={{
-                        responsive: true,
-                        displayModeBar: true,
-                        displaylogo: false,
-                        plotGlPixelRatio: 1,
-                        modeBarButtonsToAdd: ['orbitRotation', 'turntableRotation', 'pan3d', 'zoom3d', 'resetCameraDefault']
-                    }}
-                    style={{ width: '100%', height: '100%' }}
-                    onInitialized={(figure, el) => bindPlotlyEvents(el)}
-                    onUpdate={(figure, el) => bindPlotlyEvents(el)}
+                    config={plotConfig}
+                    style={plotStyle}
+                    onInitialized={handlePlotReady}
+                    onUpdate={handlePlotReady}
                 />
             </div>
             <div id="sidebar" style={{
@@ -585,43 +592,42 @@ const Toro = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    boxSizing: 'border-box',
-                    transition: 'all 0.3s ease'
+                    boxSizing: 'border-box'
                 }}>
                     {activeDayData ? (
                         <div id="details-content" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8vh' }}>
-                                <span style={{ fontSize: 'clamp(0.6vw, 1.2vh, 11px)', fontWeight: 800, backgroundColor: isDark ? '#334155' : '#E2E8F0', padding: '2px 10px', borderRadius: '12px', color: isDark ? '#38BDF8' : '#2563EB', fontFamily: 'monospace', transition: 'all 0.3s ease' }}>Día {activeDayData.day}</span>
+                                <span style={{ fontSize: 'clamp(0.6vw, 1.2vh, 11px)', fontWeight: 800, backgroundColor: isDark ? '#334155' : '#E2E8F0', padding: '2px 10px', borderRadius: '12px', color: isDark ? '#38BDF8' : '#2563EB', fontFamily: 'monospace' }}>Día {activeDayData.day}</span>
                                 <span style={{ fontSize: 'clamp(0.6vw, 1.1vh, 9px)', fontWeight: 700, textTransform: 'uppercase', padding: '2px 9px', borderRadius: '12px', color: '#0F172A', backgroundColor: RUMBO_COLORS[activeDayData.classKey] || '#FFF' }}>{activeDayData.className}</span>
                             </div>
                             {currentRepresentation === 'numeros' ? (
                                 <div className="visual-numeros" style={{ display: 'flex', gap: '8px', flexGrow: 1, alignItems: 'center' }}>
-                                    <div style={{ flex: 1, backgroundColor: isDark ? '#1E293B' : '#FFFFFF', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0', borderRadius: '8px', padding: '0.6vh 2px', display: 'flex', flexDirection: 'column', textAlign: 'center', justifyContent: 'center', transition: 'background-color 0.3s ease, border-color 0.3s ease' }}>
-                                        <span style={{ fontSize: 'clamp(3vw, 3.5vh, 28px)', fontWeight: 800, color: isDark ? '#F87171' : '#DC2626', lineHeight: '1.1', transition: 'color 0.3s ease' }}>{activeDayData.q}</span>
-                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#64748B', textTransform: 'uppercase', marginTop: '2px', transition: 'color 0.3s ease' }}>módulo 13</span>
+                                    <div style={{ flex: 1, backgroundColor: isDark ? '#1E293B' : '#FFFFFF', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0', borderRadius: '8px', padding: '0.6vh 2px', display: 'flex', flexDirection: 'column', textAlign: 'center', justifyContent: 'center' }}>
+                                        <span style={{ fontSize: 'clamp(3vw, 3.5vh, 28px)', fontWeight: 800, color: isDark ? '#F87171' : '#DC2626', lineHeight: '1.1' }}>{activeDayData.q}</span>
+                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#64748B', textTransform: 'uppercase', marginTop: '2px' }}>módulo 13</span>
                                     </div>
-                                    <div style={{ flex: 1, backgroundColor: isDark ? '#1E293B' : '#FFFFFF', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0', borderRadius: '8px', padding: '0.6vh 2px', display: 'flex', flexDirection: 'column', textAlign: 'center', justifyContent: 'center', transition: 'background-color 0.3s ease, border-color 0.3s ease' }}>
-                                        <span style={{ fontSize: 'clamp(3vw, 3.5vh, 28px)', fontWeight: 800, color: isDark ? '#34D399' : '#16A34A', lineHeight: '1.1', transition: 'color 0.3s ease' }}>{activeDayData.r}</span>
-                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#64748B', textTransform: 'uppercase', marginTop: '2px', transition: 'color 0.3s ease' }}>módulo 20</span>
+                                    <div style={{ flex: 1, backgroundColor: isDark ? '#1E293B' : '#FFFFFF', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0', borderRadius: '8px', padding: '0.6vh 2px', display: 'flex', flexDirection: 'column', textAlign: 'center', justifyContent: 'center' }}>
+                                        <span style={{ fontSize: 'clamp(3vw, 3.5vh, 28px)', fontWeight: 800, color: isDark ? '#34D399' : '#16A34A', lineHeight: '1.1' }}>{activeDayData.r}</span>
+                                        <span style={{ fontSize: 'clamp(8px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#64748B', textTransform: 'uppercase', marginTop: '2px' }}>módulo 20</span>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="visual-imagenes" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', flexGrow: 1 }}>
                                     <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', width: '100%', flexGrow: 1, alignItems: 'center' }}>
                                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '45%' }}>
-                                            <div style={{ width: '100%', height: '10vh', minHeight: '35px', maxHeight: '1000px', backgroundColor: isDark ? '#334155' : '#F1F5F9', border: isDark ? '1px solid #606772ff' : '1px solid #CBD5E1', borderRadius: '8px', padding: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', transition: 'all 0.3s ease' }}>
+                                            <div style={{ width: '100%', height: '10vh', minHeight: '35px', maxHeight: '1000px', backgroundColor: isDark ? '#334155' : '#F1F5F9', border: isDark ? '1px solid #606772ff' : '1px solid #CBD5E1', borderRadius: '8px', padding: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
                                                 <img src={getImagePath(activeDayData.q === 0 ? '13.png' : `${activeDayData.q}.png`)} alt={`Numeral ${activeDayData.numeral}`} style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
                                             </div>
-                                            <span style={{ fontSize: 'clamp(11px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#475569', marginTop: '2px', textAlign: 'center', whiteSpace: 'nowrap', transition: 'color 0.3s ease' }}>Num. {activeDayData.numeral}</span>
+                                            <span style={{ fontSize: 'clamp(11px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#475569', marginTop: '2px', textAlign: 'center', whiteSpace: 'nowrap' }}>Num. {activeDayData.numeral}</span>
                                         </div>
                                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '45%' }}>
-                                            <div style={{ width: '100%', height: '10vh', minHeight: '35px', maxHeight: '100px', backgroundColor: isDark ? '#334155' : '#F1F5F9', border: isDark ? '1px solid #606772ff' : '1px solid #CBD5E1', borderRadius: '8px', padding: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', transition: 'all 0.3s ease' }}>
+                                            <div style={{ width: '100%', height: '10vh', minHeight: '35px', maxHeight: '100px', backgroundColor: isDark ? '#334155' : '#F1F5F9', border: isDark ? '1px solid #606772ff' : '1px solid #CBD5E1', borderRadius: '8px', padding: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
                                                 <img src={getImagePath(activeDayData.symFile)} alt={`Signo ${activeDayData.symName}`} style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
                                             </div>
-                                            <span style={{ fontSize: 'clamp(11px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#475569', marginTop: '2px', textAlign: 'center', whiteSpace: 'nowrap', transition: 'color 0.3s ease' }}>Signo: {activeDayData.symName}</span>
+                                            <span style={{ fontSize: 'clamp(11px, 1.1vh, 10px)', color: isDark ? '#adb7c6ff' : '#475569', marginTop: '2px', textAlign: 'center', whiteSpace: 'nowrap' }}>Signo: {activeDayData.symName}</span>
                                         </div>
                                     </div>
-                                    <div style={{ fontSize: 'clamp(15px, 1.5vh, 14px)', fontWeight: 700, color: isDark ? '#38BDF8' : '#2563EB', marginTop: '2px', textTransform: 'capitalize', textAlign: 'center', transition: 'color 0.3s ease' }}>{activeDayData.numeral} - {activeDayData.symName}</div>
+                                    <div style={{ fontSize: 'clamp(15px, 1.5vh, 14px)', fontWeight: 700, color: isDark ? '#38BDF8' : '#2563EB', marginTop: '2px', textTransform: 'capitalize', textAlign: 'center' }}>{activeDayData.numeral} - {activeDayData.symName}</div>
                                 </div>
                             )}
                         </div>

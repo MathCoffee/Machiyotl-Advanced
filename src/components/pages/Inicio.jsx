@@ -16,7 +16,7 @@ const Inicio = () => {
                         <p>Para el cálculo de fechas nos basamos en dos correlaciones:
                             <ul>
                                 <li>Correlación Alfonso Caso basada en la fecha día 1-Serpiente, año 3-Casa (13 de agosto de 1521).</li>
-                                <li>Correlación Arturo Meza basada en la fecha día 1-lagarto, año 1-Conejo (12 de marzo de 2026 ).</li>
+                                <li>Correlación Arturo Meza basada en la fecha día 1-Caimán, año 1-Conejo (12 de marzo de 2026 ).</li>
                             </ul>
                         </p>
 
@@ -25,13 +25,14 @@ const Inicio = () => {
                         <p >
                             Permite seleccionar cualquier fecha del calendario civil (Gregoriano y Juliano) con opción de colocar la hora, en caso de conocerla, y calcular al instante su correspondencia en el sistema calendárico precolonial:
                             <ul>
-                                <li><i className='text-color'>Tonalpohualli</i> (Tonalli / Cuenta Ritual - 260 días): Muestra el nombre del día tonalli de la fecha solicitada enunciando primero el numeral (1 al 13) seguido del signo/glifo (Lagarto, Viento, Casa, etc.) correspondiente.</li>
+                                <li><i className='text-color'>Tonalpohualli</i> (Tonalli / Cuenta Ritual - 260 días): Muestra el nombre del día tonalli de la fecha solicitada enunciando primero el numeral (1 al 13) seguido del signo/glifo (Caimán, Viento, Casa, etc.) correspondiente.</li>
                                 <li><i className='text-color'>Xihuitl</i> (Xihuitl / Año Solar - 365 días): Calcula el cargador del año enunciando primero el numeral (1 al 13) seguido del signo/glifo (Caña, Pedernal, Casa, Conejo) correspondiente.</li>
                             </ul>
                             Adicionalmente se incluye el cálculo del <i className='text-color'>Cempohuallapohualli</i> (18 Veintenas y los días nemontemi) y la hora de inicio del día correspondiente a la fecha.<br></br><br></br>
                             Se integra un <i className='text-color'>Modelo Gráfico Giratorio</i> sobre el engranaje de sistema calendárico precolonial de acuerdo a las correlaciones de Alfonso Caso y Arturo Meza el cual se detiene de acuerdo al resultado obtenido.<br></br><br></br>
-                            El resultado se muestra por secciones contrastantes en ambas correlaciones. Para mayor comodidad del usuario el resultado se muestra en Español, Náhuatl y Ñu savi.</p>
+                            El resultado se muestra por secciones contrastantes en ambas correlaciones. <br></br>Los nombres se muestra en Español, Náhuatl de Malacachtepetl Momoxco (Milpa Alta) y Ñu savi Ceremonial.<br></br><br></br> Los glifos de los signos son adaptados del Codíce Yohualli Ehecatl (Borgia) del facsímil de Wikimedia (2026) y los glifos de los numerales son apadtados del Codice Tonindeye (Zouche Nutal) del manuscrito precolombino digital del Museo Británico</p>
                         <h5> Inverso:</h5>
+
                         <p>
                             Permite realizar búsquedas en sentido opuesto, es decir, a partir de una fecha del calendario precolonial se muestra que fecha del año civil sería su equivalente.
                             <ul>
@@ -70,6 +71,8 @@ const Inicio = () => {
                                 <li>Milbrath, S. (2013). <i>Heaven and earth in ancient Mexico: Astronomy and seasonal cycles in the Codex Borgia. </i> Austin: University of Texas Press.</li>
                                 <li>Thouvenot M., Kruell G., Acevedo Frómeta O. (2024). <i>Tiempos superpuestos. Debates sobre el encuentro entre los calendarios náhuatl y europeo.</i>  Universidad Nacional Autónoma de México, Instituto de Investigaciones Históricas.</li>
                                 <li>Anónimo. (s. f.). Códice Borgia [Manuscrito precolombino]. Biblioteca Apostólica Vaticana. https://digi.vatlib.it/view/MSS_Borg.mess.1</li>
+                                <li>Anónimo. (s. f.). Códice Tonindeye [Manuscrito precolombino]. The British Museum. https://www.britishmuseum.org/collection/object/E_Am1902-0308-1</li>
+                                <li>Colaboradores de los proyectos Wikimedia. (2026, 7 junio).. Codex Borgia. Wikimedia. https://commons.wikimedia.org/wiki/Codex_Borgia?uselang=es</li>
                             </ul>
                         </p><br></br>
                     </div>

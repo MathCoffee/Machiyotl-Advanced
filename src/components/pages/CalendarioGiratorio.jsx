@@ -101,10 +101,10 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, trecenaMeza, ritual
                 }}>
                     <div className="gear-wrapper" style={{
                         position: 'absolute',
-                        width: '300px',
-                        height: '300px',
-                        top: '42.8%',
-                        left: '67.5%',
+                        width: '270px',
+                        height: '270px',
+                        top: '44.1%',
+                        left: '65.6%',
                         transform: 'translate(-50%, -50%)'
                     }}>
                         <div className={`gear gear-20-visual ${isSpinning ? 'spinning-left' : ''}`} style={{
@@ -124,7 +124,7 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, trecenaMeza, ritual
                         {!isSpinning && activeTonalli && signImageSrc && (
                             <div className="gear-center" style={{
                                 position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-                                width: '80px', height: '80px', backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                width: '72px', height: '72px', backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
                                 borderRadius: '50%', border: isDark ? '1px solid rgba(255,215,0,0.5)' : '1px solid rgba(255,215,0,0.5)',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10
                             }}>
@@ -134,10 +134,10 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, trecenaMeza, ritual
                     </div>
                     <div className="gear-wrapper" style={{
                         position: 'absolute',
-                        width: '195px',
-                        height: '195px',
-                        top: '68%',
-                        left: '30%',
+                        width: '175.5px',
+                        height: '175.5px',
+                        top: '66.7%',
+                        left: '31.9%',
                         transform: 'translate(-50%, -50%)'
                     }}>
                         <div className={`gear gear-13-visual ${isSpinning ? 'spinning-right' : ''}`} style={{
@@ -157,7 +157,7 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, trecenaMeza, ritual
                         {!isSpinning && activeTonalli && numberImageSrc && (
                             <div className="gear-center" style={{
                                 position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-                                width: '65px', height: '65px', backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                width: '58.5px', height: '58.5px', backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
                                 borderRadius: '50%', border: isDark ? '1px solid rgba(255,215,0,0.5)' : '1px solid rgba(255,215,0,0.5)',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10
                             }}>
@@ -213,7 +213,7 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, trecenaMeza, ritual
                         </svg>
                     </div>
                     <div className={`ring ring-veintenas ${isSpinning ? 'spinning-left' : ''}`} style={{
-                        position: 'absolute', width: '88%', height: '88%',
+                        position: 'absolute', width: '90%', height: '90%',
                         transform: isSpinning ? '' : `rotate(${angleVeintenas}deg)`,
                         transition: 'transform 3.5s cubic-bezier(0.23, 1, 0.32, 1)',
                         zIndex: 3
@@ -249,7 +249,7 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, trecenaMeza, ritual
                         </svg>
                     </div>
                     <div className={`ring ring-trecenas ${isSpinning ? 'spinning-right' : ''}`} style={{
-                        position: 'absolute', width: '77%', height: '77%',
+                        position: 'absolute', width: '81%', height: '81%',
                         transform: isSpinning ? '' : `rotate(${angleTrecenas}deg)`,
                         transition: 'transform 3.5s cubic-bezier(0.23, 1, 0.32, 1)',
                         zIndex: 4
@@ -281,7 +281,7 @@ const CalendarioGiratorio = ({ tonalliDiaMeza, veintenaMeza, trecenaMeza, ritual
                     </div>
                     {!isSpinning && (
                         <div className="intersection-glow" style={{
-                            position: 'absolute', top: '68%', left: '30%', width: '60px', height: '60px',
+                            position: 'absolute', top: '66.7%', left: '31.9%', width: '60px', height: '60px',
                             background: 'radial-gradient(circle, rgba(160, 142, 43, 0.6) 0%, transparent 50%)',
                             boxShadow: '0 0 60px gold', borderRadius: '50%', zIndex: 15,
                             transform: 'translate(-50%, -50%)', opacity: 0.5
